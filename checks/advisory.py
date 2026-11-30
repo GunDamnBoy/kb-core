@@ -104,13 +104,25 @@ def _floors(p):
              for g in _A(p, "groups") if got.get(g["name"], 0) < g["floor"][mode]]
     if short:
         detail = "、".join(f"{n} {c}/{f}" for n, c, f in short)
-        return fail(f"{len(short)} 組低於下限（{mode}）：{detail}")
+        # 2026-11-30 使用者決定：SKILL 步驟 5「補位達上限仍不足：照實發布，在 about.run
+        # 具名記錄」與這條的 FAIL 互相矛盾（11-29 日本 3/4 因此整版沒發布、隔天又因窗口
+        # 斷口連帶擋下，連兩天網站沒更新）。**每一個不足的組都在 about.run 具名寫出
+        # 「組名 實際數／下限 N」時降為 WARN**——不足仍會在報告裡大聲出現，但不再擋發布。
+        run = str(((p["doc"].get("about") or {}).get("run")) or "")
+        named = all(re.search(re.escape(n) + r"\s*" + str(c) + r"\s*[／/]\s*(下限\s*)?" + str(f), run)
+                    for n, c, f in short)
+        if named:
+            return warn(f"{len(short)} 組低於下限（{mode}）：{detail}"
+                        " —— about.run 已具名記錄不足，照實發布（當期失敗，見 BRIEF 第七節）")
+        return fail(f"{len(short)} 組低於下限（{mode}）：{detail}"
+                    "（about.run 沒有逐組具名寫出「組名 實際數／下限 N」）")
     return ok()
 
 
 register(Check(
     id="advisory.group_floors",
-    covers="每一組的卡片數達到它在 anchors.json 的下限（依週末模式取值）",
+    covers="每一組的卡片數達到它在 anchors.json 的下限（依週末模式取值）；"
+           "不足但 about.run 逐組具名記錄時降為 WARN（2026-11-30 起）",
     blind_to=[
         "則數達標但內容注水",
         "則數達標但全部來自同一家來源",
