@@ -70,7 +70,9 @@ python3 /tmp/bubble-$(date +%F)/healthcheck.py
 （不要去改 `lastAutoRun`、`failrun` 或 `KNOWN_FAIL`）。這時照樣做完第 2–4 步，但**第 5 步不投遞**
 （閘門必擋、草稿會被 park 且不重試），改用 `SendUserFile` 把兩個檔送進對話留底，
 推播開頭標「⚠ 警示：引擎端 FAIL，覆核未發布」，寫明是哪一條，
-請 Kenny 到 Actions 對 `update-and-deploy` 按 **Run workflow**；**重跑之後要從新的 clone 重做收尾再投遞**
+請 Kenny 到 Actions 對 `update-and-deploy` 按 **Run workflow**。**同一來源的 `failrun` ≥3 時**，重跑多半修不好
+（2026-11-30 的 `multpl CAPE` 是 5），推播改寫「請開 `/bubble-maintain` 處理 <來源>（已連續失敗 N 次）」，
+Run workflow 只當成先試的一步。**重跑或修好之後要從新的 clone 重做收尾再投遞**
 ——舊草稿帶著 clone 當時的 `lastAutoRun`，閘門照樣會擋（2026-11-09 實測）。
 白名單外的來源**只失敗一次**是 WARN 不是 FAIL（v2.3.2 起），照常做、在交付訊息提一行即可。
 
@@ -306,6 +308,10 @@ FAIL 不是 0 就不要交付，改在交付訊息說明卡在哪一項。
 AAII 持續在 Actions 端被擋、台積電權重要人工更新。**已退場的來源不在白名單裡 —— CBOE（2026-08-17 退場）
 與 CNN F&G（2026-08-22 退場）若出現在 fail，跟其他白名單外的來源一樣分級**：
 連續 1 次 WARN、連續 ≥2 次 FAIL 並擋住交付（處置見第 1 步）。不要當成已知正常放過。
+
+**`cape` 的價格推估是預期內的 WARN**（v2.3.3，brief §4.1）：multpl 抓不到時引擎以最後一筆實測值依 SPY 價格
+往前推，最多 45 天，卡片 `sub` 寫「推估：…（N 天，上限 45）」。這不擋交付；在交付訊息提一行推了幾天，
+**N ≥30 時加一句「multpl 推估將於 X 天後到期，請開 `/bubble-maintain`」**——到期後它會回到一般的失敗分級、擋住覆核。
 
 `senti` 卡片的來源時多時少是正常的（卡片 `sub` 會誠實顯示當次合成了哪幾個），
 在交付訊息回報即可，**不要自行改引擎或前端**。
