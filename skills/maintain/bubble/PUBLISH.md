@@ -2,13 +2,13 @@
 
 本工作階段對 repo 只讀不寫，所以發布一律走這裡。權威流程是 `MAINTENANCE.md` §3。
 
-## 交付三個檔
+## 交付：資料走 outbox，程式與文件走 patch
 
-- 一般改動：commit 到 /tmp 的 clone（身分 GunDamnBoy）→ `git format-patch -1 --stdout` → SendUserFile，由使用者 `git am` 後推送。
-- 只改 `data.json`：交 `data-YYYY-MM-DD.json`，走 `bubble-publish`。
-- 兩種情況都要連同**內嵌新資料的離線 HTML**（history 裁 60 筆）一起交付。`AGENT_BRIEF.md` 的交付節明定三個交付檔；漏了離線 HTML，fetch 失敗時使用者看到的就是舊資料。
+- **只改 `data.json`**（例如替每週覆核補做一輪）：產出 `data-YYYY-MM-DD.json` 與 `index-YYYY-MM-DD.html`（內嵌快照 `history` 裁 60 筆），放進 `/mnt/user-data/outputs/`，**一次** `device_commit_files` 寫進 **Mac 的** `/Users/macmini/outbox/bubble/`（`index` 在前），`device_bash` 比對 md5，再等回執 `<日期>.receipt.json` 的 `exit`（0 才算上線）。細節與 glob 規則見 brief §8.3。**同一天已經發布過一次的日期再投一次，行為沒驗證過——先問使用者。**
+- **動到程式或文件**：commit 到 /tmp 的 clone（身分 `GunDamnBoy` / `haonung.chiang@gmail.com`）→ `git format-patch -1 --stdout` → 先在乾淨 clone 上 `git am` 驗一次 → `SendUserFile`，並 `device_commit_files` 一份到 `/Users/macmini/outbox/patches/`（`auto_publish.py` 不認 patch，放那裡只是方便使用者拿）。使用者在 `~/Projects/ai-bubble-monitor` 跑 `git pull --rebase && git am <patch> && git push`。**patch 不要含 `data.json`**——它每天被 Actions 改寫，`git am` 幾乎必定衝突。
+- 推送程式碼會觸發一輪 Actions（`push` 事件，`data.json` 與 `backtest/**` 除外），所以不必另外按 Run workflow；約 1–2 分鐘後 `git ls-remote` 看得到 `data: auto update` 的新 commit。
 
-檔名格式要對得上 `bubble-publish` 的 glob，commit 訊息照 brief 的格式。全程不嘗試 push、不索取或使用 token。
+全程不嘗試 push、不索取或使用 token。`bubble-publish`（抓 `~/Downloads`）只剩手動覆寫用途。
 
 ## 線上驗證（等使用者說推完了再做）
 
@@ -31,19 +31,21 @@ prompt: Report verbatim the value of meta.built, the top-level composite number,
 2. repo 裡是新的、網站是舊的 → **Pages 沒重建**，先確認 workflow 最後的 `POST /pages/builds` 步驟還在且沒失敗。
 3. 兩邊都新、只有瀏覽器是舊的 → 快取。**硬重新整理（Cmd/Ctrl+Shift+R）**；`?v=時間戳` 一般也有效，但未經實測、當成試試看而不是保證。WebFetch／Pages 邊緣那層快取對 query string 確定無效，改用上一節的換檔名。
 
-## 閘門在你動手前就可能是紅的：偶發的來源失敗
+## 閘門在你動手前就可能是紅的：引擎端的來源失敗
 
-`auto_publish.py` 以 `gate.py` 與 `healthcheck.py` 當閘門，任一不過就 `park` 並 `return 5`；
-`healthcheck.py` 對「`meta.lastAutoRun.fail` 出現不在 `KNOWN_FAIL` 的來源」判 FAIL。
-`meta.lastAutoRun` 是引擎寫的、覆核那一輪不能動（`skills/bubble/SKILL.md` 第 4 步），
-所以 Actions 某天偶發一個來源失敗，紅燈會一路留到下一次 Actions 跑完，中間任何覆核交上去都會被 park。
+`auto_publish.py` 以 `gate.py` 與 `healthcheck.py` 當閘門，任一不過就 `park` 並 `return 5`。
+`healthcheck.py` 對白名單（`KNOWN_FAIL`）外的失敗來源**依 `meta.lastAutoRun.failrun` 分級**（v2.3.2）：
+連續 1 次 WARN、連續 ≥2 次 FAIL。`meta.lastAutoRun` 是引擎寫的、覆核不能動，
+所以連續失敗的紅燈會一直留到某一次引擎執行成功為止，中間任何覆核交上去都會被 park。
 **沒有草稿時 `auto_publish.py` 不跑閘門**，所以這盞紅燈在交件之前不會有徵兆。
+每週覆核遇到時走 brief §8.4 末段的「引擎端 FAIL」分支：不投遞、推播請使用者處理。
 
 處置：
-- **不要把偶發失敗加進 `KNOWN_FAIL`**——那會弱化「新失敗來源要被看見」這條設計。
-- **也不要為了讓閘門變綠而改 `meta.lastAutoRun`。**
-- **等下一次 Actions 跑完**（cron `30 22 * * 1-5`，即平日台北隔天 06:30）**再做覆核**——
-  覆核本來就該寫在最新的引擎輸出上；今天做、明天交會把明天的自動數值洗掉。
-- 真的連續失敗好幾輪，才是來源修復或白名單的事。
+- **不要把會壞的來源加進 `KNOWN_FAIL`**——那會弱化「新失敗來源要被看見」這條設計（§6.26）。
+- **也不要為了讓閘門變綠而改 `meta.lastAutoRun`／`failrun`。**
+- 連續失敗 1–2 次：請使用者按一次 Run workflow（或等下一次 cron），通常就好。
+- **連續失敗 ≥3 次**：重跑多半修不好，是來源本身的事——查 Actions 日誌（要使用者貼）、修抓取或做降級。
+  2026-11-30 的 `multpl CAPE`（`failrun` 5）就是這樣，最後的處置是 v2.3.3 的價格推估（`MAINTENANCE.md` §6.27）。
+- 引擎恢復後，每週覆核要**從新的 clone 重做收尾**再投遞——舊草稿帶著舊的 `lastAutoRun`，閘門照樣會擋（2026-11-09 實測）。
 
 **交付前先跑一次 `healthcheck.py`，FAIL 不是 0 就不要交。**

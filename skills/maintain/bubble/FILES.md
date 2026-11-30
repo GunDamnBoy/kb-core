@@ -6,21 +6,21 @@
 
 | 檔案 | 只放什麼 | 誰讀 |
 |---|---|---|
-| `AGENT_BRIEF.md` | 現在的規格與判斷規則，含 `data.json` schema | 每週覆核排程每次完整讀一次；維護者 |
+| `AGENT_BRIEF.md` | 現在的規格與判斷規則（schema、資料管線、變更紀錄自 2026-08-22 起在 `INTERNALS.md`） | 每週覆核排程每次完整讀一次；維護者 |
 | 排程任務的 prompt | 流程骨架：順序與分支判斷、人機分工。事實細節指向 brief 章節，刻意不重抄 | 排程觸發時執行 |
 | `MAINTENANCE.md` | 維護說明＋事故與決策檔案（第 6 節）：事故經過、被否決的選項 | 維護者 |
 | `index.html` 的 `<script id="update-spec">` | 僅指向 brief 的指標，不放規格 | 讀到這頁 HTML 的工作階段 |
 
 寫東西前先想清楚放哪一份：新的事實細節寫 brief，新的「為什麼」寫 `MAINTENANCE.md` 第 6 節，排程 prompt 只在流程或人機分工改變時才動。
 
-規格另有兩份機器可讀的拷貝，兩份都跟著規格一起改（見 `MODIFY.md` 的「幾處一組」）：`healthcheck.py` 的硬寫常數（`LAYER_N`／`QUAL`／`TRIG`／`KNOWN_FAIL` 等，各常數的嚴厲度分級見 brief 第 6 節），以及 repo 內 `skills/bubble-maintain/` 這份本系統維護文件的複本。
+規格另有兩份機器可讀的拷貝，兩份都跟著規格一起改（見 `MODIFY.md` 的「幾處一組」）：`healthcheck.py` 的硬寫常數（`LAYER_N`／`QUAL`／`TRIG`／`KNOWN_FAIL` 等，各常數的嚴厲度分級見 `INTERNALS.md` §6），以及 repo 內 `skills/bubble-maintain/` 這份本系統維護文件的複本。
 
 ## 系統形狀
 
 模型的骨架是**三個頻率層**，不是概念分類：L1 市場與情緒（日頻）、L2 資金與信用（日～週）、L3 基本面兌現（月～季 nowcast）。這是刻意的——概念分類會把季頻的基本面和日頻的市場擠進同一個平均，日頻訊號被稀釋成一條平線；v1 用概念分類，一個月幾乎不動，這就是改版的原因（`MAINTENANCE.md` 第 6.1 節）。
 
 - 自動更新：GitHub Actions，cron `30 22 * * 1-5` UTC ＝ 台北週二～週六 06:30
-- 每週質化覆核排程：`0 1 * * 1` UTC ＝ 台北週一 09:00
+- 每週質化覆核排程：雲端「Bubble weekly 0900」，`CRON_TZ=Asia/Taipei 0 9 * * 1` ＝ 台北週一 09:00（夾帶 `/Users/macmini/outbox`）
 
 （以上兩個時刻在 workflow 檔與排程設定裡才是正本，此處供對照；brief 第 8 節也有一份，三處要一致。）
 

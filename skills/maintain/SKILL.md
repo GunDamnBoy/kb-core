@@ -13,7 +13,7 @@ description: 七套自動化系統的維護入口——投顧知識庫儀表板�
 | 每日五圖 | `chart/` | `chart-daily-1130` | `~/chart-of-the-day` | slot、軌道輪盤、圖型、chartkit、token 稽核 |
 | Podcast 摘譯 | `podcast/` | 雲端「Podcast daily 0300」 | `~/podcast-knowledge-digest` | 節目清單、`podfetch`、轉錄、集數缺漏、成本基線 |
 | 外資報告週摘 | `research/` | 「外資報告週摘（週日深夜）」 | `~/broker-research-digest` | 外資／券商報告、精華、原句牆、立場帳本、標籤、浮水印、重製圖 |
-| AI 泡沫監控 | `bubble/` | `bubble-weekly-0900`（每週一） | — | 指標、層權重、計分錨點、觸發器、台股子模型 |
+| AI 泡沫監控 | `bubble/` | 雲端「Bubble weekly 0900」（每週一；舊 id `bubble-weekly-0900`） | — | 指標、層權重、計分錨點、觸發器、台股子模型 |
 | 主題匯流訊號報 | `convergence/` | 雲端「Convergence weekly 1600」（每週一 16:00） | `~/outbox/convergence/` → `com.kenny.kbpublish.convergence` | 每週、跨庫、訊號帳本、發布閘門、上游改版偵測 |
 | 國際市場 Houseview 月報 | `houseview/` | `houseview-weekly-1630`（每週五） | — | 月度 pptx、十五章、縱深、DROPPED、版面壓字 |
 
@@ -28,7 +28,7 @@ description: 七套自動化系統的維護入口——投顧知識庫儀表板�
 `convergence-weekly-1500`（enabled，每週一，lastRun 2026-08-31，草稿寫進
 `~/outbox/convergence/` 由 `com.kenny.kbpublish.convergence` 發布）、
 `houseview-weekly-1630`（enabled，每週五，lastRun 2026-08-28）。
-**但泡沫與 Houseview 的文件仍停在 2026-08-20 重建之前，所以「排程在跑」不等於「文件可信」。**
+**泡沫的 `bubble/` 已於 2026-11-30 對齊現況**（雲端排程＋夾帶 outbox、`device_commit_files` 交件、回執），可以照著走。**Houseview 的文件仍停在 2026-08-20 重建之前，所以「排程在跑」不等於「文件可信」。**
 碰它們之前先跟使用者確認現況，**不要照那兩份文件的路徑直接動手**。
 **匯流的 `convergence/` 已於 2026-09-29 對齊 v2**（kb-core 發布軌、帳本折入、`advisory-rewrite`），可以照著走。
 
