@@ -68,6 +68,7 @@ device_bash：`cat $HOME/mnt/kb-core/scripts/advisory/preamble/<你的代號>.md
 ```
 - **長度**：`len(body)+sum(len(b) for b in bullets)`，一般卡 **{reg_lo}–{reg_hi}**、深度卡（`"deep": true`）**{deep_lo}–{deep_hi}**。
 - **`tone` 只能是這三個字串之一：{tone_list}，不要寫成「中性偏多」這種複合值。**
+- **重點標示**：在 `body` 裡用 `<strong>…</strong>` 圈出讀者只讀紅字也拿得到的那個判斷（網站把 `<strong>` 畫成紅字）。標判斷、意涵、對客戶的做法或轉折；**不標純數字、來源名、整段**。一般卡 1 處、深度卡最多 2 處，每處 8–40 字、本身是完整的一個意思，通常落在「對投顧的意義」那一段。`title`、`bullets` 不標。`<b>` 維持原用途（「對投顧的意義：」標籤），不要改成 `<strong>`。
 - `thread` 只加在任務卡指定的那一張，值逐字照任務卡。`base: true` 只給任務卡指定的保底數據卡。
 - **官方數據卡**：`ts` 寫取數時刻、`date` 跟著 ts；資料日與發布日寫進 body 與 bullets。
 - **一事一卡**；彙整型文章最多拆 {split} 張、各落不同組。
