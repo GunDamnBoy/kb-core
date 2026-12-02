@@ -1279,3 +1279,8 @@ OGJ 的兩個日期、注入字串已擴散到 WSJ。
 當輪 receipt `exit 0`、commit `88d3a12`，報告與推播都寫「已發布」。使用者 09:3x 回報網站沒更新：push 觸發的 `pages` run 45726554054 在 `actions/deploy-pages@v4` 失敗（`No artifacts named "github-pages" were found`／`Fetching artifact metadata failed`），上一步 `upload-pages-artifact` 是成功的，研判 GitHub 端暫時性問題；Re-run failed jobs 一次即 success。
 **病因在收工判準**：步驟 8 只讀回執，而回執只記 push，看不到部署。之後 00:20 的 `raw:` commit 不觸發 pages，所以沒有任何東西會自己補上。
 補法放在 SKILL 步驟 8-1（主線讀 Actions API、只對 deploy-pages 那一步的暫時性失敗重跑一次），而不是改 publish.py：後者是程式變更、需要維護端動手；前者今天就生效。若之後改成 publish 或 sentinel 追 pages 結論寫進回執，8-1 可改為讀回執欄位。
+
+## 2026-12-02：Re-run failed jobs 之後撞到「兩個 artifact」（步驟 8-1 加第二段）
+
+當輪 commit `da04bec`，pages run 46776159440：attempt 1 `deploy-pages` 失敗（`No artifacts named "github-pages" were found`，upload 成功）；照 8-1 按 Re-run failed jobs，attempt 2 改報 `Multiple artifacts named "github-pages" were unexpectedly found… Artifact count is 2`——只重跑 deploy job 不會清掉第一次上傳的 artifact，於是新舊兩份並存。依舊規則停下回報；使用者指示修正後按 **Re-run all jobs**，attempt 3 只產 1 份 artifact、整體 success（含線上驗證那一步）。
+使用者同日決定把這一段寫進 8-1：重跑後錯誤變成「兩個 artifact」時，改按一次 Re-run all jobs；仍失敗才停下通知。
