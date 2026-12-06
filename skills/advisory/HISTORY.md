@@ -1284,3 +1284,9 @@ OGJ 的兩個日期、注入字串已擴散到 WSJ。
 
 當輪 commit `da04bec`，pages run 46776159440：attempt 1 `deploy-pages` 失敗（`No artifacts named "github-pages" were found`，upload 成功）；照 8-1 按 Re-run failed jobs，attempt 2 改報 `Multiple artifacts named "github-pages" were unexpectedly found… Artifact count is 2`——只重跑 deploy job 不會清掉第一次上傳的 artifact，於是新舊兩份並存。依舊規則停下回報；使用者指示修正後按 **Re-run all jobs**，attempt 3 只產 1 份 artifact、整體 success（含線上驗證那一步）。
 使用者同日決定把這一段寫進 8-1：重跑後錯誤變成「兩個 artifact」時，改按一次 Re-run all jobs；仍失敗才停下通知。
+
+## 2026-12-06：Re-run all jobs 被排程權限擋下，改在工作流裡根治（步驟 8-1 改寫）
+
+當輪 commit `f3d9a04`，pages run 47586111070：attempt 1 `deploy-pages` 失敗（`Deployment failed, try again later.`，upload 成功）；照 8-1 按 Re-run failed jobs，attempt 2 撞到 `Multiple artifacts named "github-pages" … Artifact count is 2.`——與 12-02 同型。照 8-1 下一步按 Re-run all jobs，**被排程輪次的自動權限判定擋下**（Destructive or Unwanted Actions），網站停在 12-05。
+病根不在按哪個鍵，在工作流：同一個 run 的每一次重跑都上傳一份同名 `github-pages`，所以 Re-run failed jobs 保證撞名，而 Re-run all jobs 是否真能避開也從未驗證過（它同樣是同一個 run 的新 attempt）。
+修法（使用者 12-06 要求根治）：`pages.yml` 的 artifact 名稱改為 `github-pages-${{ github.run_attempt }}`，`deploy-pages` 以 `artifact_name` 指定；第一次部署失敗時 `continue-on-error`、等 60 秒用同一份 artifact 跑 `deploy_retry`。8-1 改為：只按 Re-run failed jobs、永不按 Re-run all jobs；patch 未套用（jobs 裡沒有 `deploy_retry`）時不按任何重跑鍵。patch：`outbox/patches/advisory-0001-pages-retry-unique-artifact.patch`。

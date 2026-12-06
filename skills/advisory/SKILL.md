@@ -302,7 +302,7 @@ api.github.com/repos/GunDamnBoy/advisory-rewrite/actions/runs?event=push&per_pag
 |---|---|
 | `completed`＋`success` | 收工。報告記 run id 與 conclusion |
 | `queued`／`in_progress`，或還沒出現 | 每 60 秒再讀一次，最多 10 分鐘；仍未完成就在報告寫「部署結果待確認」並放進推播第一句 |
-| `completed`＋`failure` | 讀 `jobs_url` 看哪一步失敗。**`actions/deploy-pages` 那一步失敗、而 `upload-pages-artifact` 成功**（GitHub 端暫時性，如 `No artifacts named "github-pages"`／`Fetching artifact metadata failed`）→ 在 run 頁按 **Re-run failed jobs** 一次，等到 `success`（含「驗證線上那份就是剛上傳的那份」那一步）。**重跑後錯誤變成 `Multiple artifacts named "github-pages"`（兩個 artifact）** → 改按 **Re-run all jobs** 一次（從上傳那一步整個重來、只留一份 artifact），同樣等到 `success`。**其他步驟失敗，或 Re-run all jobs 之後仍失敗，或重跑後是別種錯誤** → 不再重跑，停下來回報（附 run 網址與錯誤原文），推播第一句寫「網站沒有更新」 |
+| `completed`＋`failure` | 讀 `jobs_url` 看哪一步失敗。**工作流自己已經重試過一次部署**（`deploy` 失敗會等 60 秒跑 `deploy_retry`，2026-12-06 起），所以走到這裡代表兩次都失敗。**`deploy_retry` 失敗、而 `upload-pages-artifact` 成功** → 在 run 頁按 **Re-run failed jobs** 一次（artifact 名稱帶 `run_attempt`，重跑不會再撞 `Multiple artifacts named …`），等到 `success`（含「驗證線上那份就是剛上傳的那份」那一步）。**若 `jobs_url` 的步驟清單裡沒有 `deploy_retry`**（`outbox/patches/advisory-0001-pages-retry-unique-artifact.patch` 尚未套用），重跑只會撞名，**不要按任何重跑鍵**，直接停下回報。**不要按 Re-run all jobs**（排程輪次的權限會擋下它，而且它解決的撞名問題已經在工作流裡修掉）。**其他步驟失敗，或重跑之後仍失敗** → 不再重跑，停下來回報（附 run 網址與錯誤原文），推播第一句寫「網站沒有更新」 |
 
 - 這一步不跑 git、不改草稿、不重推；重跑只是把同一個 commit 再部署一次。
 - 之後的 `raw:` 保底層 commit **不會**觸發 pages，不要等它幫忙補。
