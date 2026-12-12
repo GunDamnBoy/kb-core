@@ -152,7 +152,7 @@ budget:
 （`reviewNote` 追加不覆寫；欄位全集見 `anchors.observations._fields`）。
 **不改判，第七節第四條就永遠判不了。**
 
-實際在看逾期的是 `podcast.ledger_no_overdue`，**而它對沒有到期日的舊項目是瞎的**。
+實際在看逾期的是 `podcast.ledger_no_overdue`，**而它對沒有到期日的舊項目是瞎的**。查不到結算值時改判「無法驗證」的條件與例外在 `DIGEST-PROMPT.md` 第 5 步。
 現況條數一律看 `healthcheck.py` 的記分板，**這裡不記數字**。**綠燈不等於帳本乾淨。**
 
 ## 九、合規

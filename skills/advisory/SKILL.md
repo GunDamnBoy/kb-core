@@ -115,7 +115,16 @@ Mac 上的預抓腳本自己會在必要時跑它，那是另一回事。
 - **開場測試讀過的篇寫進任務卡時，標「落窗未驗」**：開場測試只量可不可讀，不驗 `datePublished`。只核過 `prev_urls` 就寫「可成卡」會把窗口外的稿派出去（2026-11-09：一篇 11-06 的 Nikkei 稿被寫成可成卡，C 開頁才發現落在窗口外）。
 - 測到的差異（選擇器、被擋、電子報頁）**一律轉寫進對應採集員的任務卡**，測完不轉發等於沒測；與前言記載不一致的，**也寫進步驟 9 的報告**，讓維護端更新前言第六節的表。
 
-**完成條件**：每一家都有一個具名觀測（開了哪一篇、幾段幾字元、有無攔截字串）。「不確定」不是觀測，回去多讀一篇。
+**完成條件**：每一家都有一個具名觀測（開了哪一篇、幾段幾字元、有無攔截字串）。「不確定」不是觀測，回去多讀一篇。`anchors.chrome_confirm_required` 上的網域以 2-2 那一次測試代表。
+
+#### 2-2. Chrome 逐動作確認的網域（暫行條款，`anchors.chrome_confirm_required` 存在時才適用）
+
+清單上的網域每個動作都要人工確認，排程輪次無人能按（錯誤原文「No response to the Claude in Chrome permission prompt before it timed out」）。**這不是付費牆也不是被擋。**
+
+- **只測 `probe` 那一個網域、只測一次**：在**獨立新分頁** `navigate` ＋ 一次 `javascript_tool`。逾時＝仍被擋 → **立刻關掉那個分頁**（卡在提示上的分頁，再導航到任何網域、包括已核准的，都會逾時）、另開新分頁繼續。**清單上其他網域不要開**——每開一個就是一次 2–3 分鐘的逾時和一個卡死的分頁。
+- **`probe` 可讀了**：清單可能已解除，其餘網域各測一次；解除的照原 `groups[].owners` 派工，推播第一句與報告寫「權限恢復：<網域>」，交給維護端把它從清單移除（整份清單清空就刪掉整個 `chrome_confirm_required`）。
+- **仍被擋**：派工改用 `chrome_confirm_required.owners_fallback` 的平日／週末那一張（只列受影響的組，表上沒有的組照 `groups[].owners`），任務卡〈開場測試〉段寫明清單上的網域「權限提示（未開），不要試」。改派後照步驟 3 完成條件 4 逐組數過、對回下限。
+- 報告與 `about.notes`〈權限確認〉寫：測了哪個網域、時刻、錯誤原文、自 `since` 起第幾天。**週末表標 `~推算`**，第一個週末輪跑完要在〈下游應知〉回報實交量，供維護端校準。
 
 ### 3. 第一批派工
 
@@ -238,7 +247,7 @@ thread 名稱以 `index.json` 最新一筆為準，**四條都要有卡**（否�
 
 撰寫規則（不論誰寫都適用）：
 - **`tone` 只能是 `anchors.card_vocab.tone` 那三個字串之一**，任務卡上明寫「不要寫成『中性偏X』這種複合值」。組稿時仍撞到複合值，**一律改回 `中性`**，不替撰寫端猜它偏哪一邊。
-- **總覽每一塊寫兩層**（門檻在 `anchors.overview_prose`）：takeaway 首句粗體帶當日硬數字、其後說明為什麼成立；thermo 寫與前一版比的判讀；`pulse` 五筆**每筆都要有 `note`**；`watchReview` 的 `w` 是前一版那句原文、`t` 是這一輪的回顧。`pulse.dir` 不確定就寫中性，不要天天翻。
+- **總覽每一塊寫兩層**（門檻在 `anchors.overview_prose`）：takeaway 首句粗體帶當日硬數字、其後說明為什麼成立；thermo 寫與前一版比的判讀；`pulse` 五筆**每筆都要有 `note`**；`watchReview` 逐條對應前一版的 `watch`：`d` 逐字抄前一版那條的 `d`、`w` 逐字抄前一版那條的 `t`（當初的基準與要對的內容）、`t` 寫這一輪的回顧（檢查程式 `advisory.overview_prose` 認的就是這個方言，2026-12-10～12 三版實測一致）。`pulse.dir` 不確定就寫中性，不要天天翻。
 - **重點標示**（2026-12-01 起，`BRIEF.md` 第八節）：用 `<strong>` 圈出「只讀紅字也拿得到的判斷」，網站畫成紅字。總覽與心得的落點：takeaway 粗體導言**之後**的說明 1 處（首頁收合時會把它拉到導言下一行，所以要能單獨讀懂）、`focus.d` 1 處、`thermo.note` 1 處、`essay.paras` 每段最多 1 處（交代素材的那段不標）。每處 8–40 字。headline、takeawaysTitle、導言本身、snap、pulse、watch、watchReview、about **不標**。卡片由採集員寫卡時標（任務卡第 5 節）；組稿時看到某張卡沒標或標了整段，**只補標或縮短標示範圍，不重寫內文**。
 - **`watchReview` 逐條回答前一版的 `watch`，至少一條不是「未決」**——這是本站與一般新聞摘要的分水嶺，不因時間壓力跳過。
 - **寫本期 `watch` 時，至少一條要能在下一輪的窗口內對答案**（門檻綁在下一輪開跑前就會出來的資料：當晚美股收盤、隔日台北 12:55 的 CME 結算、當晚公布的經濟數據等）。週末輪與連假前最容易違反：若每條都綁在兩天後的事件，下一輪的 `watchReview` 結構上只能全寫未決、被 `advisory.watch_review` 擋下（緣由：HISTORY 文末〈2026-10-26〉）。
@@ -338,12 +347,14 @@ api.github.com/repos/GunDamnBoy/advisory-rewrite/actions/runs?event=push&per_pag
 
 規則的正本在 `metrics/MEASURE.md`，這裡不抄。這一套專屬的三件事：`system` 是 `advisory`、`since` 是步驟 1 開始的台北時刻、`until` 是步驟 7 寫進 `window.to` 的那個值（照抄）。
 
-**判斷你跑在哪**：雲端 `Bash` 裡 `ls /root/.claude/projects/*/*.jsonl` 列得到東西 ＝ 雲端輪次（現行常態）。
+**判斷你跑在哪、量不量得到**：本輪是雲端沙箱（現行常態）。先在雲端 `Bash` 跑 `ls /root/.claude/projects/*/*.jsonl`：
+**2026-12-09 起雲端容器裡已經沒有逐字稿**（12-12 實測 `/root/.claude/` 下只剩 `session-env`、`sessions` 空目錄等，全機找不到 `.jsonl`），所以這一步預期會列不到東西 —— **列不到就走下面「無逐字稿」那條，不要當成故障重試**。
 
-- **雲端輪次（不要寫 sidecar，Mac 讀不到容器裡的逐字稿）**：
+- **無逐字稿（現行常態）**：`usage.csv` **不寫**（那張表的欄位要逐字稿算，近似值寫進去會污染序列）。改在執行報告〈用量〉一節寫一張**近似表**：每個 Agent 呼叫回傳的 `subagent_tokens`、`tool_uses`、`duration_ms`（照抄工具結果的 `<usage>` 區塊，一列一個 agentId，含總覽分身），加總一列，並註明「主線本身的用量不在內、近似值不入 `usage.csv`」。
+- **列得到逐字稿（雲端輪次，不要寫 sidecar，Mac 讀不到容器裡的逐字稿）**：
   1. `device_stage_files` 把 `/Users/macmini/kb-core/tools/usage_report.py` 送進容器。
   2. 雲端 `Bash`：`python3 <staged>/usage_report.py advisory --transcript <主逐字稿> --since <步驟 1 時刻> --until <window.to> --date <今天> --bound-src window`
   3. 先 `grep -c "^<今天>,advisory," $HOME/mnt/kb-core/metrics/usage.csv` 確認沒有同日列，再用 `device_bash` 把它印出的那一行 CSV 原樣 append 進去。
 - **Mac 上的輪次**：寫 `<outbox>/<今天>.usage.json` sidecar（格式見 `MEASURE.md`〈sidecar 的格式〉），`com.kenny.kbusage` 會接手。不要省略 `until` 讓它退回去讀回執。
 
-**跑不出來就照實回報「這一輪沒有寫用量」，不要填估值。**
+**兩條都跑不出來就照實回報「這一輪沒有寫用量」，不要填估值。** 近似表不是估值 —— 它是工具回傳的量測值，只是不含主線。

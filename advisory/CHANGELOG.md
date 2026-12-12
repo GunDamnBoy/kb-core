@@ -3367,3 +3367,29 @@ E 27,573／F 32,887／G 32,407）—— **這就是 `strip_maintainer_only()` �
 - `_lengths` 與 `advisory_cards_check.py` 的長度量的是原始字串，`<strong></strong>` 每處多算 17 字元；只影響警告，不擋發布。
 - 下游（匯流週報、每日五圖）引用卡片文字時都先剝標籤（`checks/convergence.py` 的 `_plain`），`<strong>` 不會漏進它們的版面；第一輪之後再抽查一次。
 - 紅字標得準不準是模型判斷，沒有程式能檢查。第一週請使用者看紅字是否真的是重點，數量是否過多。
+
+## 2026-12-12｜Chrome 權限暫行條款寫進規格、用量改記近似表、前言四項實測更新、watchReview 欄位說明釐清
+
+使用者在 12-12 輪之後的維護對話裡核可四項（維護報告第 2–5 項）。
+
+**動到哪些檔**：
+- `advisory/anchors.json`：新增 `chrome_confirm_required`（`since` 2026-12-09、`domains` 六個網域、`probe` www.wsj.com、`owners_fallback` 平日／週末兩張只列受影響組的改派表）。其餘鍵逐一比對未變（load 後移除新鍵與備份相等）。
+- `skills/advisory/SKILL.md`：步驟 2 新增 2-2（只測 `probe` 一次、逾時就關分頁、照 `owners_fallback` 派工、權限恢復時的處置）；2-1 完成條件加一句指向 2-2；撰寫規則 `watchReview` 改寫為「`d` 抄前一版 `d`、`w` 抄前一版 `t`、`t` 寫回顧」；〈用量〉加「無逐字稿」分支：不寫 `usage.csv`，改在執行報告列每個 Agent 回傳的 `subagent_tokens`／`tool_uses`／`duration_ms` 近似表。
+- `scripts/advisory/preamble.md`（並重生成七份切片）：第二節加兩條（`javascript_tool`「Repeat the identical call」原樣重送、權限提示逾時立刻關分頁）；第六節 Bloomberg 列（`article p` 每篇多算 5–10 段）、STAT 列（`get_page_text` 抓錯區塊、`.article-content p` 混入相關連結）、Fierce 列（`/rss/xml` 回 0 個 item 時改用首頁列舉）。
+
+**量測**：
+- 權限問題：12-10、12-11、12-12 三輪實測，錯誤原文一致；12-12 主線測 WSJ、IBD、NYT 各一次，卡住的分頁再 navigate 到已核准的 Bloomberg 也逾時，開場多花 ~5 分。
+- 改派表：12-12 照手排改派時 B 交 7／派 11、C 地緣 0／1、D 美股 3／5，平日表據此調整；各組合計逐一對過下限（腳本斷言）。**週末表 ~推算，未實測**。
+- 用量：`usage.csv` 的 advisory 最後一列是 12-08；12-12 雲端容器 `/root/.claude/` 下無 `projects/`，全機找不到 `.jsonl`。
+- 前言三列出自 12-12 A（Bloomberg 15 篇）與 G（Fierce `/rss/xml` 6,059 字元 0 item、STAT 兩頁）的回報。
+- watchReview：12-11、12-12 兩版四條全部 `d`＝前一版 `d`、`w`＝前一版 `t`；`checks/advisory.py` 第 838 行起的方言判斷也是這樣認的。
+
+**怎麼驗的**：`py_compile` 全過；`selftest` 0 筆；`advisory_verify` 對 `data/2026-12-12.json` 19 PASS · 0 WARN · 0 FAIL；anchors 與 135 個資料檔全部可 `json.load`；`slice_preamble.py --check` 七份一致、exit 0，新條目確認進了該進的切片（第二節七份皆有、Bloomberg 在 A、STAT／Fierce 在 G）；`advisory_taskcard.py --date 2026-12-13` 照常產出（週末模式）。
+
+**怎麼倒回去**：刪掉 `anchors.chrome_confirm_required` 整鍵、`SKILL.md` 的 2-2 小節與〈用量〉「無逐字稿」分支；前言改回後重跑 `slice_preamble.py`。三檔改前備份在當輪工作目錄（`bak_*`，沙箱暫存、不保證留存）。
+
+**當時已知的風險**：
+- `chrome_confirm_required` 是**暫行條款**，沒有任何程式在讀它，也沒有檢查會在權限恢復後提醒刪除；靠 2-2「`probe` 可讀了就回報」那一條叫出來。只測一個網域，所以「WSJ 恢復但 NYT 沒恢復」這種部分恢復要等 `probe` 先恢復才會被發現。
+- 週末改派表沒有實測；12-13（週日輪、週末模式）是第一次用。
+- 近似用量表不含主線本身，與 12-08 以前的 `usage.csv` 序列不可直接比較，所以刻意不寫進 csv —— 用量序列從 12-09 起斷線，這次沒有修好它，只是讓每輪留下可比的近似值。
+- Fierce `/rss/xml` 為什麼回 0 個 item 沒查（可能改版、可能被導向），只改了採集端的退路。
