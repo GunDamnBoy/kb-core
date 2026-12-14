@@ -87,6 +87,8 @@ FAIL 與 SKIPPED 逐條列出）、回執的 exit code、線上 `days[0].date` �
 （`until` 取日檔的 `window.to`，`transcript` 是這一場自己的主逐字稿絕對路徑）。
 **跑在雲端容器時逐字稿在容器裡、Mac 讀不到**：先照 `MEASURE.md`〈輪次跑在雲端容器時〉
 把它搬到 `~/outbox/chart/_transcripts/`，`transcript` 寫 Mac 端路徑 —— 09-26 寫了容器路徑，那一列就沒有進帳。
+**2026-12-09 起容器裡找不到逐字稿**（`/root/.claude/projects` 不存在）：那就照 `MEASURE.md` 同一節，
+`transcript` 寫字面值 `"unavailable"`、`until` 必填 —— **找不到不是不寫 sidecar 的理由**，12-09 至 12-13 就這樣少了五列。
 2026-08-30 盤過：chart 有 6 列 `sidecar`、4 列 `commit`，差別不在忙不忙，
-在於**這一步以前不在任何文件裡**。做完去 `usage.csv` 確認最後一列的 `bounded` 是 `sidecar`。
+在於**這一步以前不在任何文件裡**。做完去 `usage.csv` 確認最後一列的 `bounded` 是 `sidecar`（沒有逐字稿時是 `sidecar-notx`）。
 

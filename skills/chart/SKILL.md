@@ -386,6 +386,9 @@ QA 旗標與處置、降級與理由、以及下一輪要修的事。
 > **輪次跑在雲端容器時**（2026-09-23 起），逐字稿在容器裡、Mac 讀不到，
 > 要先搬回 Mac 再寫 sidecar —— 見 `MEASURE.md`〈輪次跑在雲端容器時〉。
 > 09-26 那一輪把容器路徑寫進 `transcript`，那一列就永遠沒有進帳。
+> **2026-12-09 起容器裡根本沒有逐字稿**（`/root/.claude/projects` 不存在）：找不到就在
+> `transcript` 寫字面值 `"unavailable"`、`until` 必填，`kbusage` 會只記時間（`bounded=sidecar-notx`）。
+> **找不到不是不寫 sidecar 的理由** —— 12-09 至 12-13 就是這樣安靜地少了五列。
 系統 id 是 `chart`。寫完等 `com.kenny.kbusage`（每 600 秒）撿走，檔案消失就是進帳了。
 
 **為什麼要明寫**：2026-08-30 盤 `usage.csv`，chart 有 **6 列 `sidecar`、4 列 `commit`**。
@@ -395,7 +398,7 @@ sidecar 是可信度最高的那一級，`commit` 切的是 publish 成功的時
 **一個每天都要靠執行者自己想起來的步驟，就是一個每天都在賭的步驟。**
 
 **完成條件**：報告裡每一個時間數字都能指出是量到的還是估的，估的標 `~`；
-且 `usage.csv` 的最後一列是今天的 chart、`bounded` 欄是 `sidecar`。
+且 `usage.csv` 的最後一列是今天的 chart、`bounded` 欄是 `sidecar`（沒有逐字稿時是 `sidecar-notx`）。
 
 ---
 

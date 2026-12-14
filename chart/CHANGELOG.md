@@ -1,5 +1,36 @@
 # 每日五圖｜重建紀錄
 
+## 2026-12-14（一）｜雲端容器不再保存逐字稿：用量改記「只有時間」的列
+
+**起因**：12-14 輪次收尾找不到主逐字稿，沒寫 sidecar 並推通知。實查容器：`/root/.claude/projects` 不存在、
+全機沒有任何 `.jsonl`、`/tmp/claude-0/-home-claude/<sessionId>/` 只有 `scratchpad`，環境變數帶 `CLAUDE_CODE_TRANSCRIPT_LOCAL_GC=1`。
+**不是逐字稿換了位置，是本機不再保存它**，所以 `MEASURE.md` 那套「搬回 Mac」做不了。
+`usage.csv` 上 chart 與 advisory 都停在 12-08（broker-research 停在 12-06）。
+
+**它藏住的方式**：輪次找不到逐字稿 → 不寫 sidecar；`kbusage` 沒有 sidecar ＝空輪次，**刻意不寫日誌**；
+`usage_scan` 只看 Mac 上的 Cowork 逐字稿。三個執行者各自都「沒事」，於是 12-09 至 12-13 五列安靜地不存在，
+直到 12-14 那一輪在報告裡寫出來。
+
+**動到哪些檔**
+- `launchd/kbusage.sh`：sidecar 的 `transcript` 為字面值 `unavailable` 時只記時間 ——
+  `started_at`／`ended_at`／`minutes` 照 since／until，token 九欄留空，`bounded=sidecar-notx`，`transcript` 欄 `unavailable`。
+  此時 `until` 必填，沒給搬成 `.bad`。其餘路徑未動。plist 直接呼叫 repo 內這支，不必重裝。
+- `metrics/MEASURE.md`：新增〈輪次跑在雲端容器時：2026-12-09 起沒有逐字稿可搬〉一節（舊的 09-28 那節標「前提不成立」但保留，
+  平台若恢復寫本機會自動走回去）；必填說明補 `unavailable`；`bounded` 出處表加 `sidecar-notx`。
+- `skills/chart/SKILL.md` 第 9 步、`scripts/chart/RUN-PROMPT.md` 用量段、雲端排程「Chart daily 1130」prompt：找不到逐字稿就寫 `unavailable`，不要不寫。
+
+**量測**：12-14 那一列由這條路寫入（since 11:32:15、until 11:39:46，7.5 分）。12-09 至 12-13 沒有 sidecar、也沒有逐字稿，**補不回**，缺口照實留著。
+
+**怎麼驗的**：`bash -n`；以 `KBUSAGE_HOME`／`KBUSAGE_KB`／`KBUSAGE_PY` 指到暫存目錄跑真腳本三種情形 ——
+`unavailable`＋until 寫出 15 欄的列、`csv.DictReader` 讀得開、`usage_gaps.has_row` 回 True；`unavailable` 無 until 搬成 `.bad`（exit 12）；
+同一份 sidecar 重跑不長第二列（冪等）。`usage.csv` 的其他讀者（`usage_gaps`／`usage_scan`／`drift_check`）只看列在不在，沒有把 token 欄轉數字的地方。
+
+**怎麼倒回去**：`kbusage.sh` 刪掉 `if [ "$TRANSCRIPT" = "unavailable" ]` 那一整塊；已寫入的 `sidecar-notx` 列可留（它們只是有時間沒 token）。
+
+**當時已知的風險**：token 稽核從 12-09 起對雲端輪次沒有數字，`sidecar-notx` 的列不能拿來比用量。
+**advisory、broker-research 等其他雲端排程也同樣受影響**，這一輪只改了共用的 `kbusage.sh`／`MEASURE.md` 與 chart 自己的流程；
+其他各套的 run skill／排程 prompt 要各自補一句「找不到就寫 unavailable」，否則它們仍會不寫 sidecar。
+
 ## 2026-11-25（三）｜push 成功不等於上線、晚 7–12 小時的哨兵、畫成散點就不被量的落後
 
 **起因**：使用者回報「網站今天沒有更新」。回執 exit 0、commit `8c63672` 已在 origin，

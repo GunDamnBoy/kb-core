@@ -130,6 +130,52 @@ PY
     continue
   fi
 
+  # **雲端容器的輪次沒有逐字稿可給**（2026-12-14 加）。2026-12-09 前後起，
+  # 雲端容器不再把主逐字稿寫到本機（環境變數 `CLAUDE_CODE_TRANSCRIPT_LOCAL_GC=1`，
+  # `/root/.claude/projects` 整個不存在），於是 `MEASURE.md` 那套「搬回 Mac」做不了，
+  # 輪次只能不寫 sidecar —— chart 與 advisory 在 usage.csv 都停在 12-08，**而沒有東西響**。
+  # 約定：輪次在 `transcript` 明寫字面值 `unavailable`（不是空字串、不是猜的路徑），
+  # 這裡就只記時間：since／until 換成分鐘，token 欄留空，`bounded` 記 `sidecar-notx`。
+  # **留空不是補零** —— 0 是一個量測值，空白才是「沒量到」。上界必須是 sidecar 給的 until：
+  # 沒有逐字稿就沒有任何東西能告訴我們那一輪什麼時候結束，回執的 at 又會被覆寫。
+  if [ "$TRANSCRIPT" = "unavailable" ]; then
+    if [ "$UNTIL" = "-" ]; then
+      log "sidecar 不合格 $SC —— transcript=unavailable 卻沒給 until，只記時間的列一定要有上界，搬到 .bad"
+      mv "$SC" "$SC.bad"
+      rc_all=12
+      continue
+    fi
+    OUT="$(/usr/bin/python3 - "$CSV" "$DATE" "$SYS" "$SINCE" "$UNTIL" <<'PY' 2>&1
+import datetime as dt, sys
+csv, date, sysid, since, until = sys.argv[1:6]
+def utc(x):
+    t = dt.datetime.fromisoformat(x.replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise SystemExit(f"{x} 沒有時區位移")
+    return t.astimezone(dt.timezone.utc)
+a, b = utc(since), utc(until)
+if b <= a:
+    raise SystemExit(f"until {until} 不晚於 since {since}")
+z = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+row = [date, sysid, z(a), z(b), f"{(b - a).total_seconds() / 60:.1f}",
+       "", "", "", "", "", "", "", "", "sidecar-notx", "unavailable"]
+with open(csv, "a", encoding="utf-8") as f:
+    f.write(",".join(row) + "\n")
+print(",".join(row))
+PY
+)"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      log "$SYS $DATE 只記時間（逐字稿 unavailable）：$OUT"
+      rm -f "$SC"
+    else
+      log "$SYS $DATE 只記時間失敗 exit=$rc：$OUT —— 搬到 .bad"
+      mv "$SC" "$SC.bad"
+      rc_all=12
+    fi
+    continue
+  fi
+
   if [ ! -f "$TRANSCRIPT" ]; then
     log "$SYS $DATE 的逐字稿不存在：$TRANSCRIPT —— 這一輪跳過（等下一次）"
     rc_all=12

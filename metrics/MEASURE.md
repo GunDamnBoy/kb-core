@@ -46,6 +46,7 @@
 ```
 
 **必填的是 `system`／`date`／`transcript`／`since` 這四個**，缺一個 `kbusage` 會把它搬成 `.bad` 並記在日誌裡；**`until` 不在必填裡，但強烈建議填**（理由見下一節）。
+`transcript` 拿不到逐字稿時填字面值 `"unavailable"`，**那時 `until` 變成必填**（雲端容器，見〈輪次跑在雲端容器時〉）。
 
 > **⚠️ 這一行 2026-09-17 之前寫的是「前四個欄位必填」，而它害掉了那一天的那一列。**
 > 底下 JSON 範例的鍵順序是 `system`／`date`／`since`／`until`／`transcript`，
@@ -132,7 +133,38 @@ Mac 端的絕對路徑是 **`<outputs 的 Mac 父目錄>/.claude/projects/sessio
 > （實測 09-06 與 09-07 兩輪共用同一份逐字稿 `50818ed6-…`，而它們是兩場不同的排程）。
 > **用上面那個 `find`，不要用拼的。**
 
-### 輪次跑在雲端容器時：逐字稿要先搬回 Mac（2026-09-28 加）
+### 輪次跑在雲端容器時：**2026-12-09 起沒有逐字稿可搬**，sidecar 改寫 `"transcript": "unavailable"`（2026-12-14 加）
+
+**下面那一節（09-28 的「搬回 Mac」）的前提已經不成立。** 2026-12-14 那一輪實查：
+容器裡 `/root/.claude/projects` **整個不存在**，全機 `find / -name '*.jsonl'` 一份都沒有，
+`/tmp/claude-0/-home-claude/<sessionId>/` 底下也只有 `scratchpad`；
+環境變數帶著 `CLAUDE_CODE_TRANSCRIPT_LOCAL_GC=1`。**不是逐字稿換了位置，是本機不再保存它。**
+`usage.csv` 上 chart 與 advisory 都停在 12-08、`outbox/chart/_transcripts/` 最新一份也是 12-08 ——
+**12-09 起每一輪都卡在這裡，而六天沒有任何東西響**：輪次找不到逐字稿就不寫 sidecar，
+`kbusage` 沒有 sidecar 就是空輪次（它刻意不寫日誌），掃描那條路又只看 Mac 上的逐字稿。
+
+所以雲端容器的輪次現在這樣收尾：
+
+1. 先照下一節第 1 步在容器裡找主逐字稿（`/root/.claude/projects/*/<sessionId>.jsonl`）。
+   **找得到就照下一節做**（平台哪天又開始寫本機，這條路自動恢復）。
+2. **找不到**就寫 sidecar，`transcript` 填**字面值 `"unavailable"`**，`until` **必填**
+   （＝日檔 `window.to`）：
+
+   ```json
+   {"system": "chart", "date": "2026-12-14",
+    "since": "2026-12-14T11:32:15+08:00", "until": "2026-12-14T11:39:46+08:00",
+    "transcript": "unavailable"}
+   ```
+
+3. `kbusage` 看到 `unavailable` 就只記時間：`started_at`／`ended_at`／`minutes` 照 since／until，
+   **token 欄留空**、`bounded` 記 **`sidecar-notx`**、`transcript` 欄記 `unavailable`。
+   沒給 `until` 會被搬成 `.bad` —— 沒有逐字稿，就沒有任何東西能說出那一輪何時結束。
+
+**不要填一個猜的路徑，也不要填容器路徑**（09-26 的教訓：那會讓 sidecar 永遠躺著不被撿走）。
+**留空不是補零**：0 是量測值，空白才是「沒量到」。`sidecar-notx` 的列**只能比時間，不能比 token**；
+12-09 至 12-13 那幾天沒有 sidecar、也補不回 token，缺口照實留著。
+
+### 輪次跑在雲端容器時：逐字稿要先搬回 Mac（2026-09-28 加；**2026-12-09 起前提不成立，見上一節**）
 
 **上面那個 `find` 只對「沙箱掛在 Mac 上」的 Cowork 成立。** 2026-09-23 起 chart 輪次
 跑在雲端容器（`Bash` 在容器、`device_bash` 在 Mac 的 VM），**主逐字稿在容器裡**
@@ -238,6 +270,7 @@ Mac 上的 `kbusage` 讀不到它，照 `find` 找會找不到，而**找不到�
 | 值 | 出處 | 已知弱點 |
 |---|---|---|
 | `sidecar` | 輪次自己寫的交草稿時刻 | 要求執行副本帶著那一步 |
+| `sidecar-notx` | 同 `sidecar`，但**沒有逐字稿**（雲端容器，2026-12-09 起） | **只有時間、token 欄是空的**；不能拿來比用量 |
 | `window` | 已發布日檔裡的 `window.to` | 帶它的是 advisory 與 chart（chart 自 2026-08-25 起每期都有），其餘五套沒有 |
 | `commit` | 日檔當天最早的那顆 commit | 那是 **publish 成功**的時刻，不是交草稿的時刻 —— 發布卡住的那天會偏晚 |
 | `manual` | 有切，但說不出哪來的 | |
