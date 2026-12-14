@@ -350,7 +350,12 @@ api.github.com/repos/GunDamnBoy/advisory-rewrite/actions/runs?event=push&per_pag
 **判斷你跑在哪、量不量得到**：本輪是雲端沙箱（現行常態）。先在雲端 `Bash` 跑 `ls /root/.claude/projects/*/*.jsonl`：
 **2026-12-09 起雲端容器裡已經沒有逐字稿**（12-12 實測 `/root/.claude/` 下只剩 `session-env`、`sessions` 空目錄等，全機找不到 `.jsonl`），所以這一步預期會列不到東西 —— **列不到就走下面「無逐字稿」那條，不要當成故障重試**。
 
-- **無逐字稿（現行常態）**：`usage.csv` **不寫**（那張表的欄位要逐字稿算，近似值寫進去會污染序列）。改在執行報告〈用量〉一節寫一張**近似表**：每個 Agent 呼叫回傳的 `subagent_tokens`、`tool_uses`、`duration_ms`（照抄工具結果的 `<usage>` 區塊，一列一個 agentId，含總覽分身），加總一列，並註明「主線本身的用量不在內、近似值不入 `usage.csv`」。
+- **無逐字稿（現行常態）**：用 `device_bash` 寫 sidecar `~/outbox/<今天>.usage.json`（advisory 在 outbox 根目錄），
+  `transcript` 填**字面值 `"unavailable"`**、`until` **必填**（＝`window.to`）：
+  `{"system":"advisory","date":"<今天>","since":"<步驟 1 時刻>","until":"<window.to>","transcript":"unavailable"}`。
+  `com.kenny.kbusage` 會只記時間（分鐘數），**token 欄留空**、`bounded=sidecar-notx` —— 沒有任何近似值進 `usage.csv`，
+  所以 12-12 那條「近似值會污染序列」的顧慮不受影響（2026-12-14 加，規則見 `MEASURE.md`〈2026-12-09 起沒有逐字稿可搬〉）。
+  token 仍拿不到，所以照舊在執行報告〈用量〉一節另寫一張**近似表**：每個 Agent 呼叫回傳的 `subagent_tokens`、`tool_uses`、`duration_ms`（照抄工具結果的 `<usage>` 區塊，一列一個 agentId，含總覽分身），加總一列，並註明「主線本身的用量不在內、近似值不入 `usage.csv`」。
 - **列得到逐字稿（雲端輪次，不要寫 sidecar，Mac 讀不到容器裡的逐字稿）**：
   1. `device_stage_files` 把 `/Users/macmini/kb-core/tools/usage_report.py` 送進容器。
   2. 雲端 `Bash`：`python3 <staged>/usage_report.py advisory --transcript <主逐字稿> --since <步驟 1 時刻> --until <window.to> --date <今天> --bound-src window`

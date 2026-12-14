@@ -145,9 +145,15 @@ PY
       rc_all=12
       continue
     fi
-    OUT="$(/usr/bin/python3 - "$CSV" "$DATE" "$SYS" "$SINCE" "$UNTIL" <<'PY' 2>&1
+    OUT="$(/usr/bin/python3 - "$CSV" "$DATE" "$SYS" "$SINCE" "$UNTIL" "$KB/tools" <<'PY' 2>&1
 import datetime as dt, sys
-csv, date, sysid, since, until = sys.argv[1:6]
+csv, date, sysid, since, until, tools = sys.argv[1:7]
+# 系統 id 打錯要擋：一般路徑由 usage_report.py 的 SYSTEMS 擋，這條路不經過它，所以借同一張表
+sys.path.insert(0, tools)
+from usage_report import SYSTEMS
+if sysid not in SYSTEMS:
+    raise SystemExit(f"不認得的 system：{sysid}（值域 {sorted(SYSTEMS)}）")
+dt.date.fromisoformat(date)
 def utc(x):
     t = dt.datetime.fromisoformat(x.replace("Z", "+00:00"))
     if t.tzinfo is None:

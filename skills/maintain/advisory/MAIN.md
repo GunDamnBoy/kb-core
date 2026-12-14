@@ -66,8 +66,8 @@ Edit 失敗（old_string not found）＝檔案已變，停下重讀。
    `Advisory daily 0730`（`trig_01RsArwcwzB1YzEgpWTvMFQo`，`CRON_TZ=Asia/Taipei 30 7 * * *`）觸發、
    跑在雲端沙箱裡 —— 用 `list_triggers` 找它，看 `enabled`／`next_run_at`／`last_run`。
    `list_scheduled_tasks` 裡找不到 `advisory-daily-0730` 不代表排程壞了。
-   雲端輪次的用量不走 sidecar（逐字稿不在 Mac 上），改由輪次在容器裡跑 `usage_report.py`
-   再把那一行 append 進 `usage.csv`，見 `skills/advisory/SKILL.md` 文末〈用量〉。
+   雲端輪次的用量：容器裡有逐字稿時在容器跑 `usage_report.py` 再 append；**2026-12-09 起容器不再保存逐字稿**，
+   改寫 `transcript: "unavailable"` 的 sidecar、`kbusage` 只記時間（`bounded=sidecar-notx`），見 `skills/advisory/SKILL.md` 文末〈用量〉。
 4. 程式化跑檢查取現況 —— `about.run` 是自述、不是證據
    （2026-08-06 曾自稱有 7 則 Reuters、實際 0 則）：
 

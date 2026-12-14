@@ -1,5 +1,15 @@
 # 外資報告資料庫 · 沿革
 
+## 2026-12-14｜雲端輪次沒有逐字稿：用量改寫只記時間的 sidecar
+
+**動到哪些檔**：`scripts/research/RUN-PROMPT.md`〈用量〉末尾加一段：容器裡找不到逐字稿時照樣寫 sidecar
+`$HOME/mnt/outbox/research/<週日>.usage.json`、`transcript` 填 `"unavailable"`、`until` 必填。
+雲端排程「Broker weekly 2300」prompt 整份換成新的 RUN-PROMPT（Mac mini 已重新簽署）。共用的 `kbusage.sh`／`MEASURE.md` 同日改（見 `chart/CHANGELOG.md`）。
+**量測**：broker-research 在 `usage.csv` 最後一列停在 12-06；12-13 那一輪沒有列。
+**怎麼驗的**：暫存目錄跑真的 `kbusage.sh`，`outbox/research/` 的 sidecar 寫出 `2026-12-13,broker-research,…,70.5,,,,,,,,,sidecar-notx,unavailable`。
+**怎麼倒回去**：刪掉那一段並把排程 prompt 換回原 RUN-PROMPT（備份在 `~/outbox/chart/scratch-2026-12-14/research-RUN-PROMPT.md.orig`）。
+**當時已知的風險**：12-13 那一列補不回來（沒有 sidecar 也沒有逐字稿）。
+
 ## 2026-09-28｜W39 那一輪之後的四項修正：同名封存、日期開頭的檔名、派工名單、卷宗的揭露尾巴
 
 ### 一、週報系列的同名檔，讓一份已發布報告的原文消失了

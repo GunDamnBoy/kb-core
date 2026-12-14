@@ -54,6 +54,18 @@
 
 ---
 
+## 2026-12-14｜雲端輪次沒有逐字稿：用量改寫只記時間的 sidecar
+
+**動到哪些檔**：`skills/advisory/SKILL.md`〈用量〉「無逐字稿」那一條 —— 由「`usage.csv` 不寫」改成寫 sidecar
+`~/outbox/<今天>.usage.json`、`transcript` 填字面值 `"unavailable"`、`until` 必填；近似表照舊寫在執行報告。
+共用的 `launchd/kbusage.sh` 與 `metrics/MEASURE.md` 同日改（見 `chart/CHANGELOG.md` 2026-12-14）。排程是指標式，改 SKILL 即生效。
+**當初為什麼**：12-12 那次決定「不寫」的理由是近似值會污染序列；`sidecar-notx` 列只有 since／until 換成的分鐘數，
+token 九欄留空，**沒有任何近似值進表**，那個理由不受影響。代價是不寫的話 `usage.csv` 對 advisory 每天少一列、而沒有東西響（12-09 起就是這樣）。
+**量測**：advisory 在 `usage.csv` 的最後一列停在 12-08（`window`）。
+**怎麼驗的**：暫存目錄跑真的 `kbusage.sh`，advisory 根目錄 sidecar 寫出 `2026-12-14,advisory,…,35.0,,,,,,,,,sidecar-notx,unavailable`。
+**怎麼倒回去**：SKILL 那一條改回原文（備份在 `~/outbox/chart/scratch-2026-12-14/advisory-SKILL.md.orig`）。
+**當時已知的風險**：分鐘數取的是 `since`（步驟 1）到 `window.to`，不含回報與等回執。
+
 ## 2026-08-19｜lock 被外部視角寫掉兩條，而它報成「新增」
 
 **動到哪些檔**　`checks.lock`（還原 `advisory.card_vocab`、`advisory.index_entry_source`）。

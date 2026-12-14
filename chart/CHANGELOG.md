@@ -30,6 +30,7 @@
 **當時已知的風險**：token 稽核從 12-09 起對雲端輪次沒有數字，`sidecar-notx` 的列不能拿來比用量。
 **advisory、broker-research 等其他雲端排程也同樣受影響**，這一輪只改了共用的 `kbusage.sh`／`MEASURE.md` 與 chart 自己的流程；
 其他各套的 run skill／排程 prompt 要各自補一句「找不到就寫 unavailable」，否則它們仍會不寫 sidecar。
+（同日稍後補上：advisory 的 `skills/advisory/SKILL.md`、research 的 `RUN-PROMPT.md` 與「Broker weekly 2300」排程，見各自的 CHANGELOG。podcast／bubble／convergence／houseview 走 commit 或掃描，未動。）
 
 ## 2026-11-25（三）｜push 成功不等於上線、晚 7–12 小時的哨兵、畫成散點就不被量的落後
 

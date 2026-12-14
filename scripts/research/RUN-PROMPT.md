@@ -379,3 +379,8 @@ log 會印一行「改寫 …，系統的 republish_rule 判定這是允許的�
 
 這一套的系統 id 是 `broker-research`。
 
+**跑在雲端容器、找不到逐字稿時**（2026-12-09 起容器不再保存它，`/root/.claude/projects` 不存在）：
+照樣用 `device bash` 寫 sidecar `$HOME/mnt/outbox/research/<週日>.usage.json`（`date` 是那個週日、`since` 是這一輪開工的台北時刻、
+`until` 是帶 `--publish` 那次組檔完成的時刻，都帶 `+08:00`），`transcript` 填字面值 `"unavailable"` —— `kbusage` 會只記時間、token 欄留空
+（`bounded=sidecar-notx`）。**找不到不是不寫 sidecar 的理由**，見 `MEASURE.md`〈2026-12-09 起沒有逐字稿可搬〉。
+
