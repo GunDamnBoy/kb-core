@@ -3401,3 +3401,14 @@ E 27,573／F 32,887／G 32,407）—— **這就是 `strip_maintainer_only()` �
 **怎麼驗的**：該句確認只出現一次、`SKILL.md` 可讀；排程仍是指標式，下一輪讀到即生效。
 **怎麼倒回去**：刪掉那一句。
 **當時已知的風險**：外殼指示若再改，模型仍可能被英文指示帶走；沒有檢查程式看推播語言，靠下一輪人工確認。
+
+## 2026-12-14 續｜權限恢復，刪除 `chrome_confirm_required`
+
+**動到哪些檔**：`advisory/anchors.json` 刪掉 `chrome_confirm_required` 整鍵（`since` 2026-12-09、六個網域、`probe`、`owners_fallback` 平日／週末兩張）。`SKILL.md` 2-2 是「鍵存在時才適用」，不必改；下一輪起派工回到 `groups[].owners`。
+**量測**：12-14 發布後使用者在 Chrome 擴充套件設定把網站加入 approved sites（截圖列 investors.com、politico.eu、livemint.com、politico.com、thehill.com），主線台北約 08:4x 以獨立分頁逐一測：上述五個 `navigate` 後單獨送 `javascript_tool` 皆直接回傳；www.wsj.com（彙整頁 53 個連結）、www.nytimes.com、rss.nytimes.com 經使用者按允許後，再送第二次 `javascript_tool` 不再出提示。測試中 The Hill 一度也要求確認（早上 07:36 原本可讀），使用者核准後恢復。**politico.com 原不在清單上，12-14 E 實測同樣被擋**，也已核准。
+**怎麼驗的**：`json.load` 後移除該鍵，與備份移除同鍵後相等（其餘鍵未變）。
+**怎麼倒回去**：從當輪工作目錄 `bak_anchors.json`（沙箱暫存、不保證留存）或 git 歷史把整鍵放回。
+**當時已知的風險**：
+- ~~未確認 approved sites 是否實際列出 wsj.com、nytimes.com、rss.nytimes.com~~ **已確認**：使用者隨後的截圖顯示 approved sites 列有 www.wsj.com、www.nytimes.com、rss.nytimes.com（另有 investors、politico.eu、livemint、politico.com、thehill 各數筆重複項，重複無害）。
+- `browser_batch` 的預檢即使網站已核准仍會回「requires the user to confirm each action」／`permission_required`，改成單步呼叫才通（IBD、Politico.eu、Mint、politico.com、The Hill 皆如此）。前言未記，採集員可能多花時間。
+- `owners_fallback` 的兩輪週末實交量（12-13、12-14）一併刪除；B（WaPo）週末金融連兩輪 0 的觀察留在 12-14 執行報告。
