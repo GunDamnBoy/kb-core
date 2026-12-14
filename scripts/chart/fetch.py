@@ -45,7 +45,7 @@ CACHE = os.path.join(REPO, "data", "series")
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
                     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"}
 
-_KEY_RE = re.compile(r"(api_key=)[0-9a-zA-Z]+")
+_KEY_RE = re.compile(r"((?:api_key|token)=)[^&\s]+")
 
 
 def _redact(s) -> str:
