@@ -914,4 +914,5 @@ podcast 什麼都沒有。正本現在在 `scripts/podcast/DIGEST-PROMPT.md`。
 - **怎麼驗的**：`py_compile` 通過；把 `shutil.which` 換成回 None 再跑 `split_audio()`，對 m4a 正確 raise；ffmpeg 路徑實跑如上。**Gemini 端沒有實測**（API key 只在 Mac）。
 - **怎麼倒回去**：刪掉 `split_audio()` 裡 `is_mp3` 那一段（含註解）即恢復原行為。
 - **當時已知的風險**：（一）防呆只讓失敗訊息說實話，**真正的修法是在 Mac 上 `brew install ffmpeg`**，使用者 12-16 同意去裝；沒裝的話這一集明天照樣 FAILED、後天滑出 72 小時視窗。（二）`~/.podfetch` 的段落快取以段號為鍵，若 12-15／12-16 有任何一段被寫進快取，ffmpeg 切法的段界不同會對不上——依錯誤形態研判第一段就失敗、快取應為空，未實查。（三）檔頭判斷只認 `ID3` 與 MPEG 同步字；有其他前綴的合法 MP3 會被誤擋，但只在沒有 ffmpeg 時才會走到這裡。
+- **同日補記：ffmpeg 已裝（不是 brew）。** Mac 沒有 Homebrew，改用 miniforge：`conda create -n ffmpeg -c conda-forge ffmpeg`（ffmpeg 9.1，獨立環境、不動 base），再由使用者以 sudo 建 `/usr/local/bin/ffmpeg` 包裝腳本（`exec ~/miniforge3/envs/ffmpeg/bin/ffmpeg "$@"`；用包裝而非 symlink，避免 conda 二進位的相對函式庫路徑解析失敗）。以 launchd 的 PATH 模擬驗證：`env -i PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin` 下 `command -v ffmpeg` → `/usr/local/bin/ffmpeg`、`ffmpeg -version` 正常。**倒回去**：`sudo rm /usr/local/bin/ffmpeg`、`conda env remove -n ffmpeg`。**風險**：刪掉或搬動 miniforge 這個環境，包裝腳本會失效、podfetch 退回內建切檔（MP3 照常、M4A 會被新防呆擋下並寫出原因）。`launchd/com.kenny.podfetch.plist` 那句「ffmpeg 未裝」的註解已過期，未改。
 
