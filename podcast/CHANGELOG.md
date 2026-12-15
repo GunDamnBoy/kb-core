@@ -902,3 +902,16 @@ podcast 什麼都沒有。正本現在在 `scripts/podcast/DIGEST-PROMPT.md`。
 拿真路徑重跑：**8 集的 `showKey-trackId.md` 全部對上、0 條金句對不上逐字稿**。
 `quote_misses` 的設計是「有一集找不到稿就整輪回 None、不做半套」，
 所以 SKIPPED 與「驗過沒問題」在報告上分得出來，這一點是對的。
+
+## 2026-12-16｜Latent Space 的 400 不是音檔壞了，是 M4A 被當成 MP3 硬切
+
+**症狀**：latentspace 1000807332458（12-13 發布、33 分）連兩天 FAILED，`HTTP 400 INVALID_ARGUMENT`「file or media data is empty, corrupted, or malformed」。日報照規則不收，回報標成「重試不會好、即將滑出視窗」。
+
+**成因**：這一集的 `episodeUrl` 是 `podcast.latent.space/audio/*.m4a`（檔頭 `ftypM4A`），12 月其他走 beehiiv 的集數是 MP3、都正常。Mac 沒裝 ffmpeg（plist 註解早就寫著），`split_audio()` 退回 `split_mp3_pure()`，它在 AAC 資料裡找到假框架，把 31.9 MB 的檔算成 66 秒、整包寫成一個 `part_000.mp3` 上傳。**錯誤訊息講的是「媒體壞了」，而壞掉的是我們切出來的那一份。** 10-27～11-10 遺失的五集 latentspace 同為 400（當時訊息是通用的 invalid argument），形態一致、**未逐集驗證**。
+
+- **動到哪些檔**：`scripts/podcast/podfetch.py` 的 `split_audio()`——沒有 ffmpeg 時先看檔頭，不是 MP3（`ID3` 或 MPEG 同步字）就直接 raise「音檔不是 MP3、需要 ffmpeg」，不再上傳壞檔。有 ffmpeg 時行為不變。帳本三條（`obs-20260908-1`／`-20260909-2`／`-20260909-3`）排程輪次判的「部分應驗」經使用者覆核維持，`reviewNote` 各追加一行。
+- **量測**：同一個 m4a 在 Linux VM 實跑——內建切檔：1 段、算成 66 秒；ffmpeg：2 段（20.0 分＋12.9 分，合計 32.9 分，對得上 `trackTimeMillis` 1,974,000）。
+- **怎麼驗的**：`py_compile` 通過；把 `shutil.which` 換成回 None 再跑 `split_audio()`，對 m4a 正確 raise；ffmpeg 路徑實跑如上。**Gemini 端沒有實測**（API key 只在 Mac）。
+- **怎麼倒回去**：刪掉 `split_audio()` 裡 `is_mp3` 那一段（含註解）即恢復原行為。
+- **當時已知的風險**：（一）防呆只讓失敗訊息說實話，**真正的修法是在 Mac 上 `brew install ffmpeg`**，使用者 12-16 同意去裝；沒裝的話這一集明天照樣 FAILED、後天滑出 72 小時視窗。（二）`~/.podfetch` 的段落快取以段號為鍵，若 12-15／12-16 有任何一段被寫進快取，ffmpeg 切法的段界不同會對不上——依錯誤形態研判第一段就失敗、快取應為空，未實查。（三）檔頭判斷只認 `ID3` 與 MPEG 同步字；有其他前綴的合法 MP3 會被誤擋，但只在沒有 ffmpeg 時才會走到這裡。
+

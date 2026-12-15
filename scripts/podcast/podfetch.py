@@ -548,6 +548,17 @@ def split_audio(src, outdir, seconds, max_bytes):
                     os.remove(os.path.join(outdir, n))
                 except OSError:
                     pass
+    # **非 MP3 不准走內建切檔（2026-12-16）。** 內建切檔只認 MP3 框架；餵它 M4A／AAC
+    # 時它會在 AAC 資料裡「找到」假框架，切出一個總長算成 66 秒、實際 31 MB 的壞 .mp3，
+    # 上傳後 Gemini 回 400「file or media data is empty, corrupted, or malformed」
+    # （12-15、12-16 latentspace 1000807332458；10-27～11-10 遺失的五集形態相同）。
+    # 那個錯誤看起來像「音檔本身壞了」，實際是這裡沒有 ffmpeg 又硬切。
+    with open(src, "rb") as f:
+        head = f.read(12)
+    is_mp3 = head[:3] == b"ID3" or (len(head) > 1 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0)
+    if not is_mp3:
+        raise RuntimeError("音檔不是 MP3（檔頭 %r），內建切檔無法處理、需要 ffmpeg 轉檔："
+                           "請在 Mac 上 `brew install ffmpeg`" % head)
     out = split_mp3_pure(src, outdir, seconds, max_bytes)
     if not out:
         raise RuntimeError("無法解析此 MP3 的框架結構，切段失敗")
