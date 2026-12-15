@@ -265,3 +265,4 @@ date,system,started_at,ended_at,minutes,eff_tokens_k,main_turns,subagents,agent_
 2026-12-08,advisory,2026-12-07T23:33:25Z,2026-12-08T00:08:01Z,34.6,14684,57,8,516,12754,50,11684,256,window,ff14f4e6-d2b1-538c-b133-58ca3ae8f3c8.jsonl
 2026-12-08,chart,2026-12-08T03:32:12Z,2026-12-08T03:40:02Z,7.8,1453,45,0,0,0,50,9425,130,sidecar,9195f77e-0b6f-5a73-ba2f-f64f8fc03292.jsonl
 2026-12-14,chart,2026-12-14T03:32:15Z,2026-12-14T03:39:46Z,7.5,,,,,,,,,sidecar-notx,unavailable
+2026-12-15,advisory,2026-12-14T23:33:19Z,2026-12-15T00:15:55Z,42.6,,,,,,,,,sidecar-notx,unavailable
