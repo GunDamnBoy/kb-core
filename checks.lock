@@ -87,8 +87,6 @@ podcast.completeness_band
 podcast.crosscut_present
 podcast.episode_admission
 podcast.file_id_matches_url
-podcast.ledger_advanced
-podcast.ledger_no_overdue
 podcast.manifest_wellformed
 podcast.no_duplicate_episodes
 podcast.no_failed_episodes

@@ -916,3 +916,17 @@ podcast 什麼都沒有。正本現在在 `scripts/podcast/DIGEST-PROMPT.md`。
 - **當時已知的風險**：（一）防呆只讓失敗訊息說實話，**真正的修法是在 Mac 上 `brew install ffmpeg`**，使用者 12-16 同意去裝；沒裝的話這一集明天照樣 FAILED、後天滑出 72 小時視窗。（二）`~/.podfetch` 的段落快取以段號為鍵，若 12-15／12-16 有任何一段被寫進快取，ffmpeg 切法的段界不同會對不上——依錯誤形態研判第一段就失敗、快取應為空，未實查。（三）檔頭判斷只認 `ID3` 與 MPEG 同步字；有其他前綴的合法 MP3 會被誤擋，但只在沒有 ffmpeg 時才會走到這裡。
 - **同日補記：ffmpeg 已裝（不是 brew）。** Mac 沒有 Homebrew，改用 miniforge：`conda create -n ffmpeg -c conda-forge ffmpeg`（ffmpeg 9.1，獨立環境、不動 base），再由使用者以 sudo 建 `/usr/local/bin/ffmpeg` 包裝腳本（`exec ~/miniforge3/envs/ffmpeg/bin/ffmpeg "$@"`；用包裝而非 symlink，避免 conda 二進位的相對函式庫路徑解析失敗）。以 launchd 的 PATH 模擬驗證：`env -i PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin` 下 `command -v ffmpeg` → `/usr/local/bin/ffmpeg`、`ffmpeg -version` 正常。**倒回去**：`sudo rm /usr/local/bin/ffmpeg`、`conda env remove -n ffmpeg`。**風險**：刪掉或搬動 miniforge 這個環境，包裝腳本會失效、podfetch 退回內建切檔（MP3 照常、M4A 會被新防呆擋下並寫出原因）。`launchd/com.kenny.podfetch.plist` 那句「ffmpeg 未裝」的註解已過期，未改。
 
+---
+
+## 2026-12-18｜驗證機制退場
+
+動到哪些檔：`BRIEF.md`（第二、七、八節）、`anchors.json`（`observations` 區塊與兩個 `per_episode` 鍵移除，留 `_observations_retired`）、`checks/podcast.py`（`ledger_advanced`／`ledger_no_overdue` 移除）、`checks.lock`（刪這兩個 id）、`systems/podcast.py`、`scripts/podcast/DIGEST-PROMPT.md`（第 4、5 步與回報）、`scripts/podcast/healthcheck.py`（記分板移除）；repo 端 `index.html`、`README.md`、`AGENT_BRIEF.md`。
+
+量測：當時帳本 402 條，其中觀察中 279 條；12-18 當天為解除逾期判了 14 條，其中 4 條（Cassel 規模、硫酸、雲端發債、波克夏週轉率）是事後補定義判準。
+
+怎麼驗的：`verify.py --selftest` OK；`repo_check.py` PASS；以 12-18 日檔去掉 `postscript` 跑 suite=podcast 無 FAIL。
+
+怎麼倒回去：`git revert` 本場的 kb-core commit 與 repo 端 commit；`checks.lock` 補回兩個 id。
+
+當時已知的風險：帳本退場後，「這句話三個月後會不會錯」這層篩選也跟著消失；觀點的收斂與對撞改由 `crossCut` 單獨承擔。使用者判斷這是可以接受的取捨：本站的目的是吸收觀點，不是對答案。
+

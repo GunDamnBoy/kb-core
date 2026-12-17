@@ -27,15 +27,15 @@ budget:
 
 ## 二、每天產出的是資料，不是網頁
 
-一天一個檔，`data/<date>.json`；當日加進 `data/index.json` 的 `days` 最前面（一律由新到舊）；
-回訪並寫回帳本。**`index.html` 不要動。** 歷史完整累積、不刪不改。
+一天一個檔，`data/<date>.json`；當日加進 `data/index.json` 的 `days` 最前面（一律由新到舊）。
+**`index.html` 不要動。** 歷史完整累積、不刪不改。
 
 **當日 0 集時不產生空檔案、不動 `index.json`、不產 Word 報告**，直接回報後結束。
 0 集是一個合法的結果，但它要先通過外部對照（見第六節）。
 
 ### 日期檔的形狀
 
-頂層：`date`／`label`／`generatedAt`／`crossCut`／`postscript`／`episodes`。
+頂層：`date`／`label`／`generatedAt`／`crossCut`／`episodes`（`postscript` 已隨帳本退場，見第八節）。
 
 每集：`id`／**`trackId`**／`showKey`／`show`／`title`（`節目名｜標題`）／`meta`／`published`／
 **`minutes`**／`sourceLayer`／`hosts`／`guest`／`source`／`url`／`chars`／`summary`／`guests`／`topics`／
@@ -125,35 +125,23 @@ budget:
 ## 七、成功與當期失敗
 
 **成功一句話**：早上打開它，能讀完昨夜幾檔頂級節目的完整內容而不必再去聽，
-而且幾天後回頭看得到當初丟出去的觀察點兌現了沒有。
+並看得出不同節目在哪裡一致、在哪裡對撞。
 
 **當期失敗判準（機械可判，任一成立即當期失敗）**：
 
 1. 有集數的 `chars` 落在它所屬篇幅級距的區間外，且沒有具名的下界例外記錄
 2. 有集數的 `topics` 不在受控詞表內，或數量超出範圍
 3. 當日集數 ≥ 門檻卻沒有 `crossCut`
-4. 帳本沒有新增觀察點，或**有逾期超過 `observations.overdue_grace_days` 未判的項目**
-   （逾期但還在寬限期內是 WARN 不是失敗；寬限期存在的理由與已知的洞見 anchors 的 `_due_note`）
-5. `index.json` 的 `days[0]` 不是當天，或執行時間戳沒動
+4. `index.json` 的 `days[0]` 不是當天，或執行時間戳沒動
    （**這一條沒有對應的檢查**，靠 `publish.py` 順手保證）
 
-第 4 項是本站與一般摘要的分水嶺 —— **拋出去的觀察要回頭對答案**。
+第 3 項是本站與一般摘要的分水嶺 —— **吸收不同觀點：`crossCut` 要呈現收斂與對撞，不是並列摘要**。
 
-## 八、帳本
+## 八、帳本（2026-12-18 退場）
 
-觀察點是 `ledger-v1` 的一個實例。收錄標準只有一條，寫在 `anchors.json`：
-**這句話三個月後有可能被證明是錯的嗎？不能就不要收。**
-
-免責聲明、來源標註、管線自檢、純敘述性總結都不是觀察點。
-
-**「開帳之後不得改寫」管的是 claim，不是判決。** 分界線是欄位：
-**`id`／`date`／`text`／`due` 開帳後不得改寫**；
-**`status`／`verdict`／`verdictDate`／`lastReviewed`／`reviewNote` 是判決欄位，有結果就該動**
-（`reviewNote` 追加不覆寫；欄位全集見 `anchors.observations._fields`）。
-**不改判，第七節第四條就永遠判不了。**
-
-實際在看逾期的是 `podcast.ledger_no_overdue`，**而它對沒有到期日的舊項目是瞎的**。查不到結算值時改判「無法驗證」的條件與例外在 `DIGEST-PROMPT.md` 第 5 步。
-現況條數一律看 `healthcheck.py` 的記分板，**這裡不記數字**。**綠燈不等於帳本乾淨。**
+驗證機制退場：不再新增觀察點、不再回訪判決，日檔不帶 `postscript`，帳本不擋發布。
+`data/observations.json` **凍結保留為歷史，不再修改**；網站不再顯示記分板。
+理由：本站的目的是吸收不同觀點、掌握市場脈動，驗證節目說法的對錯難度高，而且不是目的。
 
 ## 九、合規
 

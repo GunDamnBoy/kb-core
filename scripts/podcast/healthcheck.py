@@ -524,115 +524,7 @@ def check_pending():
         log("PASS", "待補全文", f"{name} 沒有 ⚠︎ 佔位集數")
 
 
-# ------------------------------------------- 4.5 觀察點記分板（2026-08-16 新增）
-OBS_STATUS = {"觀察中", "應驗", "部分應驗", "落空", "無法驗證"}
-
-
-def _updated_taipei_date(updated):
-    """把帳本 `updated` 換成台北日期字串（YYYY-MM-DD），好跟日檔名比。
-
-    `updated` 歷來有兩種寫法：純日期（`2026-08-16`，視為已是台北日期）與
-    UTC ISO（`2026-09-27T19:17:42Z`）。**解析不了一律回空字串**，讓呼叫端的
-    `latest > ""` 必定成立、報 WARN —— 寧可誤報，也不要安靜吞掉。
-    （回原字串不行：`"2026-…" > "n/a"` 為假，非數字開頭的垃圾值會被字串比較放行。）
-    """
-    u = str(updated or "")
-    if len(u) <= 10:
-        return u if re.fullmatch(r"\d{4}-\d{2}-\d{2}", u) else ""
-    try:
-        dt = datetime.fromisoformat(u.replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(TAIPEI).strftime("%Y-%m-%d")
-    except Exception:
-        return ""
-
-
-def check_observations():
-    """BRIEF 第二節說當日要回訪並寫回帳本，observations.json 是那個檔，先前沒有任何把關。
-
-    **這裡只擋住其中一種失效態：「有產出卻沒回訪」（`updated` 落後於最新日檔）。**
-    另一種——**回訪了但只附加不改判**——本檔量得到卻刻意不報警（見下），
-    所以「加了這個檢查就都擋住了」是錯的認知。2026-08-16 複驗時實測：當天新增 3 條、
-    改判 0 條，本檢查照樣回 PASS。
-
-    **這裡刻意只用一個訊號，沒有照 MODIFY.md 的「兩個獨立訊號同時成立」。**
-    那條規則針對的是單獨看必然有雜訊的啟發式訊號（大間隙佔比、泛稱佔比那一類）。
-    這裡比的是兩個 ISO 日期字串，沒有雜訊來源：有日檔就代表那天有集數、有後記，
-    `updated` 就該跟著動。**0 集日不產日檔，所以真 0 集不會誤報**——這正是護欄所在。
-
-    **積壓數字只印不報警。** 47/56 卡在「觀察中」是現況，算不算問題要人看；
-    讓它變成每天都亮的 WARN，只會被當成背景噪音（同「完整度 1.2–1.3 變常態」的教訓）。
-    """
-    if not REPO:
-        return
-    path = os.path.join(REPO, "data", "observations.json")
-    if not os.path.exists(path):
-        log("WARN", "觀察點記分板",
-            "找不到 data/observations.json——BRIEF 第二節要求每天回訪並寫回它")
-        return
-    try:
-        d = json.load(open(path, encoding="utf-8"))
-    except Exception as e:
-        log("FAIL", "觀察點記分板", f"解析失敗：{type(e).__name__}: {e}")
-        return
-
-    items = d.get("items") or []
-    updated = str(d.get("updated") or "")
-    files = sorted(glob.glob(os.path.join(REPO, "data", "20*.json")))
-    latest = os.path.basename(files[-1])[:-5] if files else ""
-
-    open_items = [i for i in items if i.get("status") == "觀察中"]
-    judged = [i for i in items if i.get("verdictDate")]
-    bad = sorted({str(i.get("status")) for i in items if i.get("status") not in OBS_STATUS})
-    oldest = min((i.get("date", "") for i in open_items), default="")
-    age = ""
-    if oldest:
-        try:
-            n = (datetime.now(TAIPEI).date()
-                 - datetime.strptime(oldest, "%Y-%m-%d").date()).days
-            age = f"，最舊觀察中 {oldest}（{n} 天）"
-        except Exception:
-            pass
-    # **把「有幾條根本沒有到期日」印出來（2026-08-23 新增）。**
-    # `podcast.ledger_no_overdue` 只看得到「有到期日而且已經過期」的項目，
-    # 對沒有到期日的完全是瞎的——**它報綠燈只代表「有到期日的那些沒逾期」**。
-    # 那個盲點原本只寫在 `blind_to` 與 anchors 的註解裡，也就是只有讀文件的人看得到，
-    # 而每天在看這份輸出的人看不到。**盲點要讓看的人看得到，才算數。**
-    #
-    # 刻意**不報 WARN**：這個數字短期內不會歸零（08-23 是 52 條，全部是 08-19
-    # 結構化格式之前的敘述段落，補不了到期日、只能逐條研判），
-    # 而「一條永遠會響的檢查會讓人不再讀它，比沒有更糟」（見本檔第 232 行）。
-    # 它跟積壓佔比一樣是**趨勢指標**：分子降下來才代表真的有人在回訪。
-    undated = sum(1 for i in open_items
-                  if not (i.get("due")
-                          or re.search(r"到期\s*(\d{4}-\d{2}-\d{2})", i.get("text", ""))))
-    nd = f"，其中 {undated} 條無到期日（逾期檢查對它們是瞎的）" if undated else ""
-    stats = f"觀察中 {len(open_items)}／已判 {len(judged)}／共 {len(items)}{age}{nd}"
-
-    # **不要用 elif 鏈**：2026-08-16 複驗實測，非法 status 會把「落後 15 天」整條蓋掉——
-    # 次要的資料衛生檢查排在主要目的（回訪把關）前面，等於用小問題遮住大問題。
-    problems = []
-    if not files:
-        problems.append("data/ 底下沒有任何日檔，這次等於什麼都沒驗到")
-    elif not updated:
-        problems.append("缺 updated 欄位，無法判斷有沒有回訪")
-    elif latest > _updated_taipei_date(updated):
-        # **比的是台北日期，不是字串**（2026-09-28 訂正）。舊版直接比 `latest > updated`：
-        # 日檔名是台北日期，`updated` 卻是 UTC ISO 字串，而日報在台北 03:00 前後寫帳本、
-        # 當時 UTC 還是前一天 —— 於是 `"2026-09-28" > "2026-09-27T19:17:42Z"` **天天成立**，
-        # 這則 WARN 每天都響、而帳本其實每天都有動。一條永遠會響的檢查等於沒有檢查。
-        problems.append(f"最新日檔是 {latest}，記分板的 updated 停在 {updated}"
-                        f"（台北 {_updated_taipei_date(updated) or '日期無法解析'}）"
-                        f"——**那天有產出卻沒回訪**（BRIEF 第七節第 4 條、第八節）")
-    if bad:
-        problems.append(f"status 出現合法值域外的值 {bad}"
-                        f"（只能是 觀察中／應驗／部分應驗／落空／無法驗證）")
-    if problems:
-        log("WARN", "觀察點記分板", "；".join(problems) + f"。{stats}")
-    else:
-        log("PASS", "觀察點記分板",
-            f"updated {updated} 與最新日檔 {latest} 同步。{stats}")
+# 4.5 觀察點記分板：2026-12-18 隨驗證機制退場移除（帳本凍結，不再檢查）。
 
 
 # ------------------------------------------------------------- 5. 推送鏈（唯讀）
@@ -1525,7 +1417,7 @@ def main():
     for fn in (check_data, check_showkeys, check_shows_sync,
                check_skill_copy,
                check_show_names_in_docs, check_podfetch,
-               check_transcripts, check_pending, check_observations,
+               check_transcripts, check_pending,
                check_worktree, check_push, check_live, check_brief,
                collect_metrics):
         try:

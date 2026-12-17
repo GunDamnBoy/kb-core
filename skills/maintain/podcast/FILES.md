@@ -5,7 +5,7 @@
 | 檔案 | 只放什麼 | 誰讀 |
 |---|---|---|
 | `kb-core/podcast/BRIEF.md` | **什麼算對的產出**、當期失敗判準 | 每日排程 |
-| `kb-core/podcast/anchors.json` | **每一個數字**：篇幅層級、每集件數、受控詞表、去重、品質門檻、帳本規則 | 每日排程、`checks/podcast.py`、podfetch |
+| `kb-core/podcast/anchors.json` | **每一個數字**：篇幅層級、每集件數、受控詞表、去重、品質門檻（帳本規則 2026-12-18 退場移除） | 每日排程、`checks/podcast.py`、podfetch |
 | `kb-core/scripts/podcast/DIGEST-PROMPT.md` | **每天怎麼跑**：順序與分支判斷（**正本**；2026-10-17 起排程只放指標、叫執行者讀它） | 每日排程 |
 | `kb-core/scripts/podcast/preamble.md` | **撰寫 subagent 的規則**，派工時整份給它 | 每集的撰寫 subagent |
 | `kb-core/scripts/podcast/dispatch-common.md` | **派工單每天都一樣的那一半**：交件 JSON 形狀、`sourceLayer` 定義、工作目錄規則、無人值守硬規則（2026-10-03 新增）。**規則不寫這裡**，寫 `preamble.md` | 每集的撰寫 subagent（與 preamble 一起給） |

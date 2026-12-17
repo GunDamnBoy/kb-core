@@ -1,4 +1,4 @@
-"""Podcast 知識庫。payload 要帶 anchors、前一版、帳本，以及金句的回稿比對結果。
+"""Podcast 知識庫。payload 要帶 anchors、前一版，以及金句的回稿比對結果（帳本 2026-12-18 退場）。
 
 `build` 是這些東西的**唯一**組法：publish 用它，日後的 `podcast_verify` 也用它。
 
@@ -25,7 +25,7 @@ TRANSCRIPTS = Path(os.path.expanduser("~/podcast-transcripts"))
 # 每一條檢查會伸手去拿的 anchors 鍵。缺一個就在組 payload 時大聲失敗——
 # fixture 自帶 anchors，所以 selftest 驗不到「真實設定裡有沒有這一項」。
 REQUIRED = ["length_tiers", "_length_tiers_rules", "per_episode",
-            "topics_vocabulary", "quality", "observations", "dedup"]
+            "topics_vocabulary", "quality", "dedup"]  # observations 2026-12-18 隨帳本退場移除
 
 
 class AnchorsMissing(Exception):
@@ -87,11 +87,9 @@ def quote_misses(doc, date: str):
 def build(draft, repo: Path):
     repo = Path(repo)
     date = draft.get("date", "")
-    ledger = repo / "data" / "observations.json"
     return {
         "doc": draft,
         "prev": prev_doc(repo / "data", date),
-        "ledger": json.loads(ledger.read_text()) if ledger.exists() else None,
         "quote_misses": quote_misses(draft, date),
         "anchors": load_anchors(repo),
         "now": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
@@ -99,7 +97,7 @@ def build(draft, repo: Path):
 
 
 # 這個站的 index entry 只需要導覽用的六欄——它不做跨日推理，
-# 跨日的東西住在 `data/observations.json`（帳本）而不是索引裡。
+# （跨日的帳本 `data/observations.json` 已於 2026-12-18 凍結退場。）
 INDEX_FIELDS = ("date", "label", "short", "episodeCount", "shows", "file")
 
 WD = "一二三四五六日"
