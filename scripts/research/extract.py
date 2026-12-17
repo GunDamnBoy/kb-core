@@ -56,6 +56,11 @@ from checks.research import visible_len  # noqa: E402
 # **兩條抽取路徑都可能被走到，所以兩種都列。**
 WATERMARK = [
     re.compile(r"For the exclusive use of\s*\S*", re.I),
+    # 摩根士丹利第一頁首行：`Downloaded by <下載者帳號>   Not for redistribution …`。
+    # 帳號本身會被下面的通用信箱規則剃掉（2026-12-17 實測 10/10 無殘留），
+    # 這條把「Downloaded by」連同它後面那一個詞一起拿掉，不留半句。
+    # **它只印在第一頁**，所以頁首頁尾偵測（靠跨頁重複）抓不到它。
+    re.compile(r"Downloaded by\s*\S*", re.I),
     re.compile(r"Prepared for\s+[A-Z][\w'-]+(?:\s+[A-Z][\w'-]+){0,3}"),
     re.compile(r"\b(?:evisulcxe|deraperP|semaJ|esu evisulcxe)\b"),
     re.compile(r"\b[0-9a-f]{32}\b"),                     # 逐份追蹤雜湊（正反同形）
@@ -85,8 +90,18 @@ BROKERS = [
     # 其餘 22 份的歸屬**一份都沒有改變**，非 JPM 報告提到 J.P. Morgan 最多 2 次
     # （低於 `min_hits=3`）。
     ("JPM",           re.compile(r"\bJ\.?\s?P\.?\s?Morgan\w*\b|J\s+P\s+M\s+O\s+R\s+G\s+A\s+N", re.I)),
+    # 2026-12-17 量 10 份：自家命中 96–333 次。既有 259 份裡 48 份提到它，
+    # 最多 3 次（一份花旗），且那幾份自家計次都遠高於 3 倍 —— 歸屬不變。
+    # PDF 的 Creator（`EidosMedia Methode`）**不拿來當指紋**：那是通用的出版系統。
+    ("Morgan Stanley", re.compile(r"\bMorgan\s+Stanley\b", re.I)),
 ]
 DATE_RX = [
+    # **摩根士丹利的發布行是 `December 16, 2026 11:38 AM GMT`，必須排第一。**
+    # 這張表是依**格式順序**找、不是依位置找 —— 第一條 `%d %B %Y` 會先吃到內文的
+    # `taking effect 15 December 2026`，把 `GLOBAL_20261216_1138` 判成 12-15
+    # （2026-12-17 實測，10 份錯 1 份）。錨在「時:分 AM/PM GMT」，別家的版面不會命中
+    # （高盛是 `August 19, 2026 | 1:30 PM EDT`，中間有直線、時區不同）。
+    (re.compile(r"\b([A-Z][a-z]{2,8}\s+\d{1,2},\s*20\d\d)\s+\d{1,2}:\d{2}\s*[AP]M\s+GMT\b"), "%B %d, %Y"),
     (re.compile(r"\b(\d{1,2}\s+[A-Z][a-z]{2,8}\s+20\d\d)\b"), "%d %B %Y"),
     (re.compile(r"\b(\d{1,2}\s+[A-Z][a-z]{2}\s+20\d\d)\b"),   "%d %b %Y"),
     (re.compile(r"\b([A-Z][a-z]{2,8}\s+\d{1,2},\s*20\d\d)\b"), "%B %d, %Y"),
@@ -382,6 +397,43 @@ def split_columns(path, min_gap=18.0, right_max_frac=0.42, straddle_max_frac=0.0
                            + "\n".join(lines(right)))[0]
 
 
+# ── 摩根士丹利第一頁的三個欄位 ─────────────────────────────────────────
+# 版面（2026-12-17 量 10 份，pdftotext 版面模式）：
+#   Downloaded by …                       Not for redistribution …
+#   M
+#   December 16, 2026 11:38 AM GMT
+#   Global Technology | Europe                     Morgan Stanley & Co. …   ← 左欄是主題｜地區
+#                                                              Update       ← 類型獨佔一行，在右欄
+# 有一份（`GLOBAL_20261216_0500`）主題行**沒有地區**，類型行印成 `Global Foundation`。
+# 地區**不從那個 `Global` 去猜** —— 沒印的就記 None。
+MS_TYPE_RX = re.compile(r"^\s*(?:Global\s+)?(Update|Idea|Foundation)\s*$", re.M)
+MS_STAMP_RX = re.compile(r"[A-Z][a-z]{2,8}\s+\d{1,2},\s*20\d\d\s+\d{1,2}:\d{2}\s*[AP]M\s+GMT")
+
+
+def ms_fields(p1_raw):
+    """回 {"report_type", "topic", "region"}；認不出的欄位是 None，不猜。
+
+    **鍵只在摩根的抽取結果裡出現。** 別家不補 None —— `append_only` 逐份比對
+    已發布的報告，任何一份多出一個鍵都會被當成「內容被改了」。
+    """
+    out = {"report_type": None, "topic": None, "region": None}
+    m = MS_TYPE_RX.search(p1_raw or "")
+    if m:
+        out["report_type"] = m.group(1)
+    lines = (p1_raw or "").splitlines()
+    for i, l in enumerate(lines):
+        if MS_STAMP_RX.search(l):
+            for nxt in lines[i + 1:]:
+                left = re.split(r"\s{3,}", nxt.strip())[0].strip()
+                if left:
+                    parts = [x.strip() for x in left.split("|")]
+                    out["topic"] = parts[0] or None
+                    out["region"] = parts[1] if len(parts) > 1 and parts[1] else None
+                    break
+            break
+    return out
+
+
 def slugify(s):
     s = unicodedata.normalize("NFKD", s)
     s = re.sub(r"[^\w\s-]", "", s).strip().lower()
@@ -484,6 +536,15 @@ def extract(path, engine=None):
         # 那會把撞號變回沉默的覆蓋。
         m = re.search(r"_(\d{6,})$", base)
         product = m.group(1) if m else base
+    if broker == "Morgan Stanley":
+        # 摩根的匯出檔名是 `<大寫字首>_<YYYYMMDD>_<HHMM>.pdf`，字首可能是公司名、
+        # `GLOBAL`、`ASIA`、`YEARAHEAD`。「第一個底線之前」只取到字首 ——
+        # 2026-12-17 樣本裡**同一天有三份 `GLOBAL`**，會撞號。
+        # 改取「字首＋時分」（使用者 2026-12-17 定案）：`global-1138`。
+        # 日期已經在 slug 的開頭，不重複放。取不到就退回整個檔名，**不退回字首**。
+        m = re.match(r"^([A-Za-z0-9]+)_\d{8}_(\d{4})$", base)
+        product = f"{m.group(1)}-{m.group(2)}" if m else base
+    extra = ms_fields(p1_raw) if broker == "Morgan Stanley" else {}
     issue = (re.search(r"ISSUE\s+(\d+)", p1_raw) or [None, None])[1]
     claimed = (re.search(r"(\d+)\s+pages\b", p1_raw) or [None, None])[1]
     # 真實標題：見 title.py 的檔頭（三家券商三個來源，認不出來就回檔名並標記）
@@ -496,6 +557,7 @@ def extract(path, engine=None):
         "title": tt["title"], "title_source": tt["title_source"],
         "title_confident": tt["title_confident"], "title_note": tt["title_note"],
         "source_file": os.path.basename(path),
+        **extra,
         "pages": npage, "claimed_pages": claimed and int(claimed), "issue": issue,
         "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest(),
         "engine": engine or ENGINE,

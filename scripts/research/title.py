@@ -29,6 +29,7 @@
 | Citi | `/Title` | 它本來就帶正確標點（`Oil Monitor: At visible draw rates…`），且 5 份全部未觸上限 |
 | Goldman Sachs | `/Title` ＋ 用檔名還原冒號；觸到上限時再用第一頁補尾 | 它的 `/Title` 把所有冒號丟掉，而**檔名正好把冒號寫成 `_`**；`/Title` 在第 139 字元硬截（13 份中 2 份中招），那 2 份的完整標題在第一頁 |
 | JPM | 第一頁座標，**副標錨在標題的左緣** | `/Title` 沒量過所以不用；它有兩種版型，固定欄寬比例對其中一種會**遞補出部門名當標題**（見來源 4 的檔頭） |
+| Morgan Stanley | `/Title`，**主題前綴要對得上第一頁的主題行**才算可信 | 2026-12-17 量 10 份：`/Title` 10/10 等於「主題行：第一頁大標」，標點齊全，最長 84 字元。對照第一頁是為了擋 Velocity 那種「`/Title` 是平台名」的壞法 |
 | Citi Velocity（網頁匯出） | 第一頁座標 | **`/Title` 是 `Citi Velocity`** —— 平台名不是報告名。走 `/Title` 會綠著上線然後在公開頁面上叫錯名字 |
 
 **沒有一條規則對五種都成立，而這是各家匯出器的性質，不是門檻沒調好。**
@@ -495,6 +496,25 @@ def resolve(broker, source_file, page_one, pdf_path=None):
         return {"title": join([series, head]), "title_source": "page_one",
                 "title_confident": bool(head), "title_note":
                 "" if head else "只切到系列名，沒有標題行"}
+
+    if broker == "Morgan Stanley":
+        if not pdf_path or not os.path.exists(pdf_path):
+            fallback["title_note"] = "摩根要 PDF 中繼資料，而原檔不在手上"
+            return fallback
+        t, _ = meta_title(pdf_path)
+        if not t:
+            fallback["title_note"] = "摩根這一份沒有 /Title"
+            return fallback
+        # **`/Title` 自己說對不算數，要第一頁作證。** `/Title` 的冒號前那段是主題行
+        # （`Global Technology`、`SUMCO`），第一頁印成 `Global Technology | Europe`。
+        # 對不上就照用但標成不可信 —— 那是 Velocity 那一型壞法的早期訊號。
+        # `META_CAP`（139）是高盛量出來的上限，摩根沒有量過，所以這裡不拿它判截斷。
+        prefix = norm(t.split(":", 1)[0])
+        lines = [re.split(r"\s{3,}", l.strip())[0].split("|")[0] for l in (page_one or "").splitlines()]
+        ok = bool(prefix) and any(norm(l) == prefix or norm(l).startswith(prefix) and len(norm(l)) <= len(prefix) + 8
+                                  for l in lines if l.strip())
+        return {"title": t, "title_source": "pdf_meta", "title_confident": ok,
+                "title_note": "" if ok else "/Title 的主題前綴在第一頁找不到 —— 可能不是報告標題"}
 
     fallback["title_note"] = f"沒有 {broker!r} 的取法 —— **新券商要先量過再加進對照表**"
     return fallback

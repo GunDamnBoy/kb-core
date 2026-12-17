@@ -81,10 +81,30 @@ DISC = re.compile(r"Disclosure Appendix|Reg AC|analyst certification|"
 TOC = re.compile(r"Table of Contents", re.I)
 
 
+# **摩根士丹利的法遵段以一頁「Disclosure Section」標題開頭**（2026-12-17，10/10）。
+# 上面那張表對它只抓到 3/10 —— 另外 7 份的揭露頁整段留在目錄裡。
+# 要錨在**頁的第一行**：同一個詞也出現在第一頁的導引語裡
+# （TAIWAN 那份 `refer to the Disclosure Section` 在 body[1] 之前就有）。
+# 第一行先去掉右欄（三個以上空白之後）與那個單獨的 `M` 字標。
+# 量測：10 份各恰好一頁命中；已被舊表抓到的 3 份切點完全相同；
+# 新切點之後含 `Exhibit N` 的頁 0 頁；既有 259 份切點 0 份改變。
+MS_DISC_HEAD = "Disclosure Section"
+
+
+def _first_line(pg):
+    for l in pg.splitlines():
+        left = re.split(r"\s{3,}", l.strip())[0]
+        if left and left != "M":
+            return left
+    return ""
+
+
 def disclosure_start(body):
     """第一個揭露頁的索引；沒有就回 len(body)。目錄頁不算命中。"""
     for i, pg in enumerate(body):
         if DISC.search(pg[:1200]) and not TOC.search(pg[:300]):
+            return i
+        if _first_line(pg).startswith(MS_DISC_HEAD):
             return i
     return len(body)
 

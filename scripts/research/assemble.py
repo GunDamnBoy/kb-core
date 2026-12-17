@@ -262,6 +262,10 @@ def main(argv=None):
         src = d["source_file"]
         reports.append({
             "slug": slug, "broker": d["broker"], "product": d["product"],
+            # 摩根士丹利第一頁的類型／主題／地區（2026-12-17）。**有這個鍵才帶** ——
+            # 別家不補 None：`append_only` 逐份比對已發布的報告，重組一期舊的週次時
+            # 多出一個 null 鍵就會被判成「已發布的內容被改了」（exit 11）。
+            **{k: d[k] for k in ("report_type", "topic", "region") if k in d},
             "title": d["title"], "title_source": d.get("title_source"),
             "title_confident": d.get("title_confident"),
             "date": d["date"], "pages": d["pages"], "issue": d.get("issue"),

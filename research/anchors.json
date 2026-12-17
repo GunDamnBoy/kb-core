@@ -38,22 +38,27 @@
    "Nomura",
    "Goldman Sachs",
    "Citi",
-   "JPM"
+   "JPM",
+   "Morgan Stanley"
   ],
   "fingerprint_where": "頁首（前四頁各取前 400 字元）。**不要只看第一頁**——高盛的第 1 頁沒有 `Goldman Sachs` 字樣，指紋在第 2 頁之後的頁首。",
   "product_from_filename": "檔名冒號前那一段就是產品線（`Top of Mind`、`Oil Analyst`、`Global Credit Trader`）。**macOS 把 `:` 存成 `_`**，所以判斷點是第一個底線。產品線名稱比內文的 logo 穩定——排版每年都在變，刊物名不變。\n**這條對 JPM 不成立（2026-09-14）。** JPM 的匯出檔名是 `JPM_<系列被截斷>_<日期>_<流水號>.pdf`，第一個底線是分隔符不是冒號 —— 11 份全部取到 `product='JPM'`，slug 塌成同一個，該輪有 **5 份因撞號沒有寫入**。JPM 改取結尾的文件流水號，跟野村走同一條路（`1317180`）：**身分不是顯示**，標題另由 `title.py` 從第一頁取。\n教訓：這條規則量的是「某一家的匯出器把冒號換成底線」，不是「檔名的通用結構」。**下一家進來時先看它的檔名長什麼樣，不要假設這條成立。**",
   "filename_needs_normalising": "實測檔名帶尾隨空白（`Economic Insights .pdf`）與全形破折號。入庫前要正規化，否則同一份會變成兩筆。",
   "hit_rate": "7/7（2026-08-21 實測）",
-  "source": "四家是目前的全部。**清單會長**，加新券商時要同時加指紋與日期格式，並回頭跑一次舊檔確認沒有誤判。\n2026-09-14 加 JPM 時實際照做了，而它擋下兩個本來會沉默通過的錯：指紋的字距問題、以及 `product_from_filename` 對新檔名結構失效。",
+  "source": "四家是目前的全部。**清單會長**，加新券商時要同時加指紋與日期格式，並回頭跑一次舊檔確認沒有誤判。\n2026-09-14 加 JPM 時實際照做了，而它擋下兩個本來會沉默通過的錯：指紋的字距問題、以及 `product_from_filename` 對新檔名結構失效。\n2026-12-17 加摩根士丹利（第五家）時同樣照做：指紋、日期、身分、標題四件各自量過，舊的 258 份重跑後歸屬與日期 0 份改變。",
   "min_hits": 3,
   "min_margin": 3,
   "tally_not_first_match": "券商靠**全文計次取最大**，不是窗口內首次命中。兩個門檻：自己家的名字至少出現 `min_hits` 次，且至少是第二名的 `min_margin` 倍。\n**窗口式的做法在 2026-08-21 當場失效**：Top of Mind 的 `Goldman` 第一次出現在第 4,082（pdfplumber）／6,472（pdftotext）個字元，兩個抽取器都不在前 600 字內；第一版靠頁首集合補救，而頁首偵測本身是抽取器相依的，於是**同一份檔在沙箱認得出、在發布機認不出**。\n計次也不是沒有代價：報告會互相引用（這份 Top of Mind 的圖表來源就寫著 `Goldman Sachs GIR`）。所以用差距當證據，並把整份計數留在輸出的 `broker_tally` 裡備查。**兩個門檻都是估的**，要拿更多期校準 —— 第一次出現「兩家差距不到三倍」的報告時就會知道它們對不對。",
   "measured_2026_08_23": "27 份實測（門檻訂立時是 7 份）。自家命中數：野村 60–83、高盛 81–134、花旗 144–200；領先倍數 25/27 份是 ∞（第二名 0 次），另 2 份是 148× 與 295×。**`min_margin=3` 從來沒有接近binding過** —— 這一套真正在保護的是 `min_hits`。同日修掉一個量錯尺度的偵測器：野村舊規則 `\\bNomura\\s*\\|` 在剃除後的文字上得分是 0，它整條靠頁尾字串，而辨識跑在剃除之前才讓它成立。放寬成 `\\bNomura\\b` 後歸屬 0 份改變、非野村報告提到 Nomura 0 次，餘裕 2.0× → 20×。",
   "jpm_fingerprint_2026_09_14": "JPM 第一頁的商標是**逐字母加空白**的 `J P M O R G A N`，另一種版型是 `JPMorgan Chase Bank NA`。任何 `\\bJPMorgan\\b` 形態對前者得分是 **0** —— 跟野村舊規則靠頁尾字串是同一個形狀的錯：**規則量的維度跟紙上印的不一樣**。收下的規則同時吃兩種寫法。33 份實測：JPM 自家命中 114–999 次、餘裕全部 ∞；**其餘 22 份的歸屬一份都沒有改變**，非 JPM 報告提到 J.P. Morgan 最多 2 次（低於 `min_hits=3`）。日期格式沿用既有三條（`08 September 2026` 命中第一條），不必新增。",
-  "citi_velocity_2026_09_14": "花旗有第二種產品：Velocity 網頁匯出（`CETS- a syllabus…`），跟 Citi Research PDF 是兩回事。兩個陷阱：(1) 第一頁**沒有絕對日期**，只有「5 hours ago」，日期退取頁尾列印時戳，那是**匯出日不是報告日**，記在 `date_note` 裡；(2) 它的 `/Title` 是 **`Citi Velocity`**（平台名），而 `research.title_resolved` 只驗標題**從哪裡來**、不驗內容 —— 走 `pdf_meta` 它會**綠著上線然後在公開頁面上叫錯名字**。偵測靠頁尾的 `citivelocity.com`。**這一條只量過 1 份，n=1 不是量過**，第二份進來時要重驗。它第一頁還印著 `NOT A PRODUCT OF CITI RESEARCH`。"
+  "citi_velocity_2026_09_14": "花旗有第二種產品：Velocity 網頁匯出（`CETS- a syllabus…`），跟 Citi Research PDF 是兩回事。兩個陷阱：(1) 第一頁**沒有絕對日期**，只有「5 hours ago」，日期退取頁尾列印時戳，那是**匯出日不是報告日**，記在 `date_note` 裡；(2) 它的 `/Title` 是 **`Citi Velocity`**（平台名），而 `research.title_resolved` 只驗標題**從哪裡來**、不驗內容 —— 走 `pdf_meta` 它會**綠著上線然後在公開頁面上叫錯名字**。偵測靠頁尾的 `citivelocity.com`。**這一條只量過 1 份，n=1 不是量過**，第二份進來時要重驗。它第一頁還印著 `NOT A PRODUCT OF CITI RESEARCH`。",
+  "ms_fingerprint_2026_12_17": "摩根士丹利用 `\\bMorgan\\s+Stanley\\b`。10 份實測自家命中 96–333 次、餘裕全部 ∞。既有 258 份（有原檔）裡 47 份提到它，最多 3 次（一份花旗），**歸屬 0 份改變、日期 0 份改變**（同一份文字分別跑舊、新規則比對）。PDF 的 Creator 是 `EidosMedia Methode 7.0`，**不拿來當指紋**：那是通用的出版系統，別家也用。第一頁首行 `Downloaded by <下載者帳號>   Not for redistribution without written consent of Morgan Stanley` —— 帳號被通用信箱規則剃掉，`Downloaded by` 另有一條規則；兩者 10/10 無殘留，剃除佔比 1.3–2.1%。**n=10、全部是 2026-12-16／17 同一批**，換版面時要重驗。",
+  "ms_slug_2026_12_17": "檔名是 `<大寫字首>_<YYYYMMDD>_<HHMM>.pdf`（字首是公司名、`GLOBAL`、`ASIA`、`YEARAHEAD`…）。「第一個底線之前」只取到字首，**樣本裡同一天有三份 `GLOBAL`，會撞號**。改取「字首＋時分」（`global-1138`，使用者 2026-12-17 定案）。同字首、同一分鐘發的兩份仍會撞 —— 沒有量到過，撞到時 `extract.py` 不會寫入第二份。",
+  "ms_fields_2026_12_17": "摩根第一頁另有三個欄位，抽成 `report_type`（`Update`／`Idea`／`Foundation`）、`topic`（主題行，如 `Global Technology`、`SUMCO (3436)`）、`region`（`Asia Pacific`／`Japan`／`Europe`／`North America`／`Latin America`）。10/10 取到類型與主題，9/10 取到地區 —— `GLOBAL_20261216_0500` 主題行沒有印地區，類型行印成 `Global Foundation`，**地區記 None，不從那個 `Global` 去猜**。**這三個鍵只出現在摩根的報告上**：別家不補 None，因為 `append_only` 逐份比對已發布的報告，多一個鍵就算「內容被改了」。"
  },
  "dates": {
   "formats": [
+   "%B %d, %Y（後接 `HH:MM AM/PM GMT`，摩根專用，排第一）",
    "%d %B %Y",
    "%d %b %Y",
    "%B %d, %Y"
@@ -61,10 +66,12 @@
   "where": {
    "Nomura": "頁首右（`20 August 2026`）",
    "Citi": "第一行（`20 Aug 2026 08:09:26 ET │ 26 pages`）",
-   "Goldman Sachs": "頁首右的期號行（`ISSUE 151 | August 19, 2026 | 1:30 PM EDT`）；另有頁尾也帶日期"
+   "Goldman Sachs": "頁首右的期號行（`ISSUE 151 | August 19, 2026 | 1:30 PM EDT`）；另有頁尾也帶日期",
+   "Morgan Stanley": "第一頁第三行（`December 16, 2026 11:38 AM GMT`）。**時區是 GMT**：晚上發的報告換成台北會跨日，照規則取印出來的日期。"
   },
   "hit_rate": "7/7（2026-08-21 實測，日期落在 08-19 與 08-20）",
-  "source": "三家三種格式、三個位置。**日期一律取自第一頁**，不取檔案系統的時間戳——那個是下載時間不是發布時間。"
+  "source": "三家三種格式、三個位置。**日期一律取自第一頁**，不取檔案系統的時間戳——那個是下載時間不是發布時間。",
+  "ms_order_2026_12_17": "**日期表是依格式順序找、不是依位置找。** 摩根那條原本會被第一條 `%d %B %Y` 搶先 —— `GLOBAL_20261216_1138` 內文的 `taking effect 15 December 2026` 讓它被判成 12-15（10 份錯 1 份）。所以摩根那條錨在 GMT 時戳、排第一；舊的 258 份重跑日期 0 份改變。**這個「順序勝過位置」的性質對別家一樣存在**，只是到今天還沒有咬到。"
  },
  "page_one_is_the_thesis": {
   "_": "**第一頁就是那份報告的立場**，而且是分析師自己寫的，不是我們壓縮出來的。",

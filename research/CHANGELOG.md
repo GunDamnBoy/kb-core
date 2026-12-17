@@ -1,5 +1,49 @@
 # 外資報告資料庫 · 沿革
 
+## 2026-12-17｜接摩根士丹利（第五家券商），並把類型／主題／地區放上站台
+
+**動到哪些檔**：`scripts/research/extract.py`（指紋、日期、身分、浮水印、三個新欄位）、
+`scripts/research/title.py`（摩根走 `/Title`，前綴要第一頁作證）、
+`scripts/research/dossier.py`（揭露頁錨在「Disclosure Section」標題頁）、
+`scripts/research/assemble.py` 與 `systems/research.py`（三個新欄位**有才帶**）、
+`research/anchors.json`（`brokers.roster`、`ms_*` 三段、`dates`）、
+`~/broker-research/title_fixture.json`（+10 條，使用者確認過）、
+`~/broker-research-digest/index.html`（卡片與內頁顯示類型、地區、主題）。
+使用者定案四件：身分取「字首＋時分」（`global-1138`）、標題照 `/Title`（「主題：大標」）、
+驗證集照那 10 行寫入、類型／主題／地區要存也要上站。
+
+**量測**（10 份樣本，2026-12-16／17 同一批）：
+- 現行程式對它 10/10 認不出券商、10/10 標題退回檔名、三份 `GLOBAL` 有兩份撞號、
+  **1 份日期錯**（`GLOBAL_20261216_1138` → 12-15）。
+- 日期錯的原因不是摩根特有的：`DATE_RX` 是**依格式順序找、不是依位置找**，
+  第一條 `%d %B %Y` 先吃到內文的 `taking effect 15 December 2026`。
+  摩根那條錨在 GMT 時戳、排第一；**這個性質對別家一樣存在，只是還沒咬到。**
+- 卷宗的揭露頁過濾對它 3/10 —— 另外 7 份的法遵頁整段留在目錄。
+  `Disclosure Section` 這個詞也出現在導引語裡（TAIWAN 那份 body[1] 之前），所以錨在**頁的第一行**。
+- `Downloaded by <帳號>`：帳號本來就被通用信箱規則剃掉，只剩字樣；它只印在第一頁，頁首偵測抓不到。
+
+**怎麼驗的**：
+- `title.py --selftest`：**先寫驗證集、title.py 還沒改時跑一次 → 摩根 10 份全錯、舊 39 份全對**（證明它抓得到）；
+  改完 49/49。反向測試：把 `/Title` 換成平台名，判為不可信。
+- 舊 258 份（有原檔）同一份文字分別跑舊、新 `extract.py`：**券商歸屬 0 份改變、日期 0 份改變**。
+  另 1 份（`2026-08-28-citi-us-economics-weekly`）找不到原檔，未測。
+- 卷宗揭露頁切點：舊 259 份 **0 份改變**；摩根 10 份各恰好一頁命中，新切點之後含 `Exhibit N` 的頁 0 頁。
+- 暫存區跑 `research_verify`（259＋10）：0 FAIL，3 WARN 全是既有的。
+- 新版 `index_entry` 對 19 期已發布資料輸出與線上 `data/index.json` **逐期完全相同**；
+  暫存區乾組 W51（佔位精華）只有摩根 10 份帶新鍵。
+- 站台用 Playwright 在本機資料上渲染，卡片與內頁正確、無 JS 錯誤。
+
+**怎麼倒回去**：七個檔的原版在 `~/broker-research/_to_delete/backup-ms-20261217/`
+（`systems_research.py` 是 `systems/research.py`）。驗證集刪掉那 10 條即可。
+已入庫的摩根報告要另外處理（身分一旦發布就凍結）。
+
+**當時已知的風險**：
+- **`index.html` 不在這一套的 `staged_paths` 裡**，publish 不會推它；留著不提交，
+  下一次有草稿時會被 4a 擋成 exit 15。使用者選擇**手動提交一次**，發布範圍不改。
+- n=10、同一批、同一位下載者。換版面或第一份掃描版進來時要重驗。
+- 同字首、同一分鐘發的兩份仍會撞號（沒量到過）。
+- `/Title` 的長度上限沒有量過（樣本最長 84 字元），截斷偵測不適用 `META_CAP`。
+
 ## 2026-12-14｜雲端輪次沒有逐字稿：用量改寫只記時間的 sidecar
 
 **動到哪些檔**：`scripts/research/RUN-PROMPT.md`〈用量〉末尾加一段：容器裡找不到逐字稿時照樣寫 sidecar

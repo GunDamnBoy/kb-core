@@ -196,6 +196,9 @@ def index_entry(doc: dict) -> dict:
             # **三個訊號全綠，而讀者看到的還是 8/23 的站台。**
             "title_source": r.get("title_source"),
             "title_confident": r.get("title_confident"),
+            # 摩根的類型／主題／地區，列表卡片要顯示（2026-12-17）。**有才帶**，
+            # 理由同 `assemble.py` 那一段：別家的索引項目一個鍵都不多。
+            **{k: r[k] for k in ("report_type", "topic", "region") if k in r},
         } for r in doc.get("reports") or []],
         "file": f"data/{doc['date']}.json",
     }
