@@ -379,16 +379,22 @@ register(Check(
 
 
 # ── 8. 序列新鮮度 ───────────────────────────────────────────────────
-def _weekdays_after(last: "dt.date", now: "dt.date") -> int:
+def _weekdays_after(last: "dt.date", now: "dt.date", include_now: bool = True) -> int:
     """`last` 之後、到 `now` 為止有幾個平日。**只扣週末，不認國定假日。**
 
     邊界刻意這樣訂：末日就是今天回 0，末日是昨天（平日）回 1。
     上限一年，避免月頻資料誤走這條時把迴圈拉爆。
+
+    `include_now=False`（2026-12-18 加，生效日 `anchors.freshness.trading_days_exclude_today_from`）：
+    **`now` 那一天本身不算**。輪次在台北 11:30 跑，那一刻沒有任何一個市場收完「今天」的盤
+    （台股 13:30、美股要到台北隔天 05:00），把今天算進落後天數等於每天先扣一天。
+    理由與量測在 `anchors.freshness.trading_days_exclude_today_source`。
     """
     if now <= last:
         return 0
+    end = now if include_now else now - dt.timedelta(days=1)
     n, d = 0, last + dt.timedelta(days=1)
-    while d <= now and n <= 400:
+    while d <= end and n <= 400:
         if d.weekday() < 5:
             n += 1
         d += dt.timedelta(days=1)
@@ -416,6 +422,8 @@ def _freshness(p):
     # 日頻改以交易日計，帶生效日；生效日之前的封存維持日曆日判定（舊期不回溯）。
     trading_on = bool(F.get("daily_counts_trading_days")) and \
         p["doc"].get("date", "") >= (F.get("trading_days_from") or "9999-12-31")
+    # 今天那一天不算（帶生效日；之前的封存維持「含今天」的舊尺，舊期不回溯）。
+    count_today = p["doc"].get("date", "") < (F.get("trading_days_exclude_today_from") or "9999-12-31")
     day_bad, day_warn, mon_bad, mon_warn, wk_bad, wk_warn = [], [], [], [], [], []
     for c in _charts(p["doc"]):
         spec_id = {sp.get("name"): sp.get("id")
@@ -473,7 +481,7 @@ def _freshness(p):
                 # 換尺之後週末歸零，週三只有週一的資料仍然 WARN。門檻數字不動。
                 gap, unit = gap_days, "天"
                 if trading_on:
-                    gap, unit = _weekdays_after(dt.date.fromisoformat(last), now), "個交易日"
+                    gap, unit = _weekdays_after(dt.date.fromisoformat(last), now, count_today), "個交易日"
                 if gap >= F["daily_fail_days"]:
                     day_bad.append(f"{tag}（落後 {gap} {unit}）")
                 elif gap >= F["daily_warn_days"]:
@@ -496,6 +504,9 @@ register(Check(
         "（`anchors.freshness.trading_days_blind_to` 記著這個限制與不引入行事曆的理由）",
         "**生效日之前的封存走的是舊的日曆日尺**，同一份資料在新舊尺下判定不同，"
         "回測舊期時不要拿新尺去讀那些 WARN",
+        "**今天那一天不算是一把『台北上午』的尺**（`trading_days_exclude_today_from` 起）——"
+        "台北 13:30 之後才跑的維護回測，對收盤已出來的台股序列會寬一天；"
+        "那是刻意的取捨：規則只認日期不認市場，而每日輪次固定在 11:30 跑",
         "**週頻發布只認得出 series_spec 裡有 id 的序列**——手工序列（沒有 spec）會回頭走日頻門檻，"
         "而週頻那兩條若被寫成手工序列就會照舊硬失敗",
         "**這份週頻清單是人工登錄的**——FRED 改了某條的發布頻率，這裡不會自己知道",
@@ -550,11 +561,15 @@ register(Check(
                                          "weekly_release_from": "2026-01-01",
                                          "daily_counts_trading_days": True,
                                          "trading_days_from": "2026-08-31",
+                                         "trading_days_exclude_today_from": "2026-08-31",
                                          "weekly_release_series": {"DTWEXBGS": "H.10 每週一"}}},
                "now": "2026-09-01T12:00:00+08:00",
+               # 2026-12-18：near_miss 改走「今天不算」那條路。`x` 末日 08-28（週五）、
+               # now 09-01（週二）→ 含今天是 2 個交易日（舊尺 WARN），不含今天只有 08-31 一天 → PASS。
+               # 這正是每個平日 FRED 序列的形狀（末日＝台北前兩天）。
                "doc": {"date": "2026-09-01", "charts": [
                    {"slug": "x", "series": [
-                       {"name": "s", "dates": ["2026-08-28", "2026-08-31"], "values": [1, 2]}]},
+                       {"name": "s", "dates": ["2026-08-27", "2026-08-28"], "values": [1, 2]}]},
                    {"slug": "w", "series_spec": [{"id": "DTWEXBGS", "name": "美元指數"}],
                     "series": [{"name": "美元指數",
                                 "dates": ["2026-08-19", "2026-08-26"], "values": [1, 2]}]}]}},

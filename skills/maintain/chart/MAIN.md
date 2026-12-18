@@ -19,6 +19,9 @@
 看門狗 `com.kenny.kbwatch.chart` 每四小時（00/04/08/12/16/20）在 Mac 上問哨兵還活著沒。
 **沒有心跳跟「哨兵判綠」在遠端看起來都是「沒有紅字」。**
 
+**`publish.log` 超過 5 MB 會輪換成 `publish.log.1`**（2026-12-18 起，`tools/publish.py` 的 `_rotate_log`），
+翻舊事件時兩份都要看：`grep '回執：' publish.log.1 publish.log`。
+
 **push 成功不等於網站上線。** push 之後是 GitHub Pages 的 `deploy.yml`，它失敗時回執照樣 `exit 0`
 （2026-11-24、11-25 連兩天 `deploy-pages` 回「No artifacts named github-pages」）。
 **同一次執行按 Re-run 不會好，另開一次 workflow_dispatch 才會** —— 2026-11-25 起 `deploy.yml`
@@ -45,6 +48,12 @@ Edit 失敗（old_string not found）＝檔案已變，停下重讀。
   三支 `kbpublish` 每 60 秒跑一次，任何 git 指令（含 `git status`）留下的
   `index.lock` 都會擋住它們。要實測 git 行為就在 `/tmp` 另建 bare origin ＋
   工作 repo，**不要拿真 repo 試**。
+- **台北 11:25–12:05 不要在 `chart-of-the-day` 留下未提交的改動**（2026-12-18 加）。
+  那是每日輪次交草稿、`publish` 發布的窗口；publish 只 stage 自己負責的路徑
+  （`data`、`charts/<今天>`），工作區有任何別的改動就回 `exit 15 @ worktree-dirty`、
+  **每 60 秒重試、重試不會好**。2026-12-17 一場維護對話改 `index.html`（標註線錯層）
+  沒及時提交，當期因此晚 16 分鐘上線。要改 `index.html` 就避開這段時間，
+  或改完立刻提交；看過程用回執的 `history`（它記著卡過幾輪）。
 - **既有 `data/YYYY-MM-DD.json` 只讀。** 發布過就是封存，錯了掛 errata、發新的一天。
   修渲染缺陷的唯一合法工具是 `kb-core/scripts/chart/rebuild_option.py`
   （只重建 option，加 `--png` 重繪圖檔）；**不要用 `render_day.py` 回補舊期** ——

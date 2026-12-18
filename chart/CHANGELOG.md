@@ -1,5 +1,76 @@
 # 每日五圖｜重建紀錄
 
+## 2026-12-18（五）｜新鮮度不算「今天」、回執留歷史、publish.log 輪換、三條快取收回預抓
+
+使用者要求「修正和優化都全做」。四件事，起因都是 12-18 維護盤點量到的。
+
+### 1. 新鮮度：落後的交易日數不算今天（生效日 2026-12-19）
+
+**起因**：2026-12-05 至 12-18 十四期，用到 FRED 日頻序列的平日 `chart.series_freshness`／
+`manual_series_freshness` **期期 WARN**，只有週末不響；`scan_moves` 天天把 SP500／VIXCLS／DGS10／
+BAMLH0A0HYM2 標 ⚠︎。08-30 那筆寫「假警報消失」——週末消失了，平日沒有。
+
+**它藏住的方式**：08-30 驗收用的例子是週日（08-30 對末日 08-27 → 1 → PASS），**剛好是新尺唯一一定會轉綠的那種日子**。
+平日的形狀是：輪次在台北 11:30 跑，`_weekdays_after` 把台北的今天也算進落後天數，而那一刻美股今天還沒開盤、
+FRED 又慢一天 → 末日永遠是台北前兩天 → 2 → 剛好等於 `daily_warn_days`。每天響的 WARN 被讀成背景噪音，
+執行報告每期抄一次「基準日已寫」。
+
+**動到哪些檔**
+- `checks/chart.py`：`_weekdays_after(last, now, include_now=True)` 加參數；`_freshness` 依
+  `anchors.freshness.trading_days_exclude_today_from` 決定是否算今天（`manual_series_freshness` 呼叫同一份）。
+  blind_to 加一條取捨（台北 13:30 後的維護回測對台股寬一天）。near_miss 改走新路徑（末日 08-28 週五、now 09-01 週二：舊尺 2、新尺 1）。
+- `scripts/chart/prep_chart.py`：`_stale()` 同一個鍵、同一份實作；`scan_moves` 經它委外，不必另改。
+- `chart/anchors.json`：`freshness.trading_days_exclude_today_from`（2026-12-19）與 `_source`。門檻數字不動。
+
+**量測**：以 12-18 日檔改日期實算——12-18（生效前）WARN 照舊；12-21 對末日 12-16 仍 WARN（真的慢 2 天）；
+`_stale` 在 12-21 對末日 12-17 不再警示、12-22 對末日 12-17 警示。
+
+**怎麼倒回去**：刪掉 anchors 的 `trading_days_exclude_today_from` 即回舊尺（缺鍵＝9999-12-31＝含今天）。
+
+**當時已知的風險**：硬失敗門檻也一起寬一天（5 個交易日不含今天）。規則只認日期不認市場。
+
+### 2. 回執留歷史（`tools/publish.py`，三套共用）
+
+**起因**：12-17 一場維護對話在 `chart-of-the-day` 留了未提交的 `index.html`，publish 連 15 輪
+`exit 15 @ worktree-dirty`，16 分鐘後提交才自癒；最後一份回執 `exit 0 @ already-published`，
+**跟一次順利的發布一模一樣**，當期 `about.run` 也沒寫，只有 publish.log 看得到。
+
+**動到哪些檔**：`tools/publish.py` 新增 `_receipt_history()`，`write_receipt()` 把同一份草稿之前的回執摺成
+`history`（同 exit／stage 合併，記 `n`、`first_at`、`last_at`、detail 前 160 字，最多 20 筆）。讀壞或不同草稿就不帶。
+`skills/chart/SKILL.md` 第 8 步、`skills/maintain/chart/MAIN.md` 硬規矩（11:25–12:05 不留未提交改動）。
+
+**怎麼驗的**：單元——三次 15、一次 14、一次 0 → `history` 兩筆（n=3、n=1）；壞掉的舊回執不帶 history。
+端到端——暫存目錄另建 bare origin＋工作 repo（真 repo 未碰），草稿為 12-18 日檔、工作區弄髒 `index.html`：
+兩輪 `exit 15`、清掉後 `exit 0 @ already-published`，回執帶 `history[{exit 15, n 2}]`，origin 有 `data/2026-12-18.json`。
+回執的其他讀者（`usage_gaps`、`schedule_gaps`、`push_kbcore` 等）只讀既有鍵，多一個鍵不影響。
+
+**怎麼倒回去**：`write_receipt()` 拿掉 `hist` 那三行。
+
+### 3. publish.log 輪換
+
+**起因**：五個 outbox 的 publish.log 8.7–10.1 MB，chart 那份 18.5 萬行，絕大多數是每 60 秒一行的空輪次。
+**空輪次那一行刻意保留**——它是「publish 有被啟動」的證據；只輪換，不靜音。
+
+**動到哪些檔**：`tools/publish.py` 的 `_rotate_log()`：`main()` 一開始，`<outbox>/publish.log` 超過 5 MB 就改名
+`publish.log.1`（覆蓋舊的）。launchd 每次起行程才開 StandardOutPath，下一輪自動開新檔。輪換失敗吞掉，不擋發布。
+`MAIN.md` 補「翻舊事件兩份都看」。
+
+**怎麼驗的**：暫存目錄 5 MB+1 位元組 → 改名；小檔 → 不動。
+
+**當時已知的風險**：podcast 的 `DIGEST-PROMPT.md` 寫 `grep '回執：' publish.log | tail -5`，輪換後的頭幾輪可能只剩新檔的幾行。
+
+### 4. `2408.TW`、`2344.TW`、`STX` 收回 `prefetch.CORE`
+
+**起因**：三條快取 12-07 起連 12 輪印在「沒有人在管」，末日 11-25／11-25／11-13；12-17、12-18 兩輪上游盤面焦點都是記憶體，
+市場異動圖兩次因此沒做族群拆解。**需求證據**：封存命中 2408.TW 29 期、2344.TW 21 期、STX 13 期。
+
+**驗收點**：2026-12-19 11:00 的預抓——落進 `failed` 就拿掉。
+
+### 沒做的
+
+- 圖型多樣性（近 14 期 grouped_bar 11 期）：維持「量測不是閘門」，不加硬規則（`anchors.diversity.source`：硬塞比重複更糟）。
+- token 用量：雲端容器不保存逐字稿是平台面，沿用 12-14 的 `sidecar-notx`。
+
 ## 2026-12-14（一）｜雲端容器不再保存逐字稿：用量改記「只有時間」的列
 
 **起因**：12-14 輪次收尾找不到主逐字稿，沒寫 sidecar 並推通知。實查容器：`/root/.claude/projects` 不存在、

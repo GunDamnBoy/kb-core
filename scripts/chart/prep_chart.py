@@ -291,6 +291,8 @@ def _stale(ser, anchors, today):
         _weekdays_after = None
     trading_on = bool(F.get("daily_counts_trading_days")) and \
         today >= (F.get("trading_days_from") or "9999-12-31") and _weekdays_after
+    # 今天那一天不算（2026-12-18，同 `checks/chart.py` 的 `_freshness`，兩邊同一個鍵、同一份實作）。
+    count_today = today < (F.get("trading_days_exclude_today_from") or "9999-12-31")
     bad, warn = [], []
     now = dt.date.fromisoformat(today)
     for s in ser:
@@ -312,7 +314,7 @@ def _stale(ser, anchors, today):
             hi, lo = F.get("weekly_fail_periods", 3), F.get("weekly_warn_periods", 2)
         else:
             if trading_on:
-                n, unit = _weekdays_after(ld, now), "個交易日"
+                n, unit = _weekdays_after(ld, now, count_today), "個交易日"
             else:
                 n, unit = gap, "個日曆日"
             hi, lo = F.get("daily_fail_days", 5), F.get("daily_warn_days", 2)

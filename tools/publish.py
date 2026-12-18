@@ -99,8 +99,41 @@ def dirty_outside(porcelain: str, paths) -> list:
     return out
 
 
+HISTORY_MAX = 20
+
+
+def _receipt_history(path: Path, draft_name: str) -> list:
+    """**同一份草稿之前的回執，摺成一份歷史帶進新回執。**（2026-12-18 加）
+
+    回執每一輪整份覆寫，所以「卡過」這件事在最後一份回執上看不到。
+    2026-12-17 chart 連 15 輪 `exit 15 @ worktree-dirty`（一場維護對話在
+    chart-of-the-day 留了未提交的 index.html），16 分鐘後自癒，最後一份回執是
+    `exit 0 @ already-published` —— **在回執上跟一次順利的發布一模一樣**，
+    當期 `about.run` 也沒有寫，只有翻 publish.log 才看得到。
+    連續同一個 (exit, stage) 摺成一筆、記次數與起訖；最多留 HISTORY_MAX 筆。
+    讀壞或不是同一份草稿就當沒有歷史 —— 這是附帶資訊，不能擋住回執本身。
+    """
+    try:
+        old = json.loads(path.read_text())
+    except Exception:                                    # noqa: BLE001
+        return []
+    if not isinstance(old, dict) or old.get("draft") != draft_name:
+        return []
+    hist = [h for h in (old.get("history") or []) if isinstance(h, dict)]
+    prev = {"exit": old.get("exit"), "stage": old.get("stage"),
+            "first_at": old.get("at"), "last_at": old.get("at"), "n": 1,
+            "detail": str(old.get("detail") or "")[:160]}
+    if hist and (hist[-1].get("exit"), hist[-1].get("stage")) == (prev["exit"], prev["stage"]):
+        hist[-1]["n"] = int(hist[-1].get("n") or 1) + 1
+        hist[-1]["last_at"] = prev["last_at"]
+    else:
+        hist.append(prev)
+    return hist[-HISTORY_MAX:]
+
+
 def write_receipt(outbox: Path, draft_name: str, code: int, stage: str,
                   detail: str = "", commit: str = "") -> None:
+    path = outbox / draft_name.replace(".draft.json", ".receipt.json")
     r = {
         "draft": draft_name,
         "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
@@ -109,8 +142,10 @@ def write_receipt(outbox: Path, draft_name: str, code: int, stage: str,
         "commit": commit,
         "detail": detail,
     }
-    (outbox / draft_name.replace(".draft.json", ".receipt.json")).write_text(
-        json.dumps(r, ensure_ascii=False, indent=1))
+    hist = _receipt_history(path, draft_name)
+    if hist:
+        r["history"] = hist
+    path.write_text(json.dumps(r, ensure_ascii=False, indent=1))
     print(f"回執：exit {code} @ {stage} {detail}")
 
 
@@ -382,11 +417,33 @@ def publish_one(draft_path: Path, repo: Path, outbox: Path, system) -> int:
     return Exit.OK
 
 
+LOG_ROTATE_BYTES = 5 * 1024 * 1024
+
+
+def _rotate_log(outbox: Path) -> None:
+    """`publish.log` 超過 LOG_ROTATE_BYTES 就改名成 `publish.log.1`（覆蓋更舊的那份）。（2026-12-18 加）
+
+    launchd 每 60 秒起一次，空輪次各印一行，2026-12-18 量到五個 outbox 的 publish.log
+    8.7–10.1 MB、chart 那份 18.5 萬行，真正的回執被淹在裡面。
+    **空輪次那一行刻意不拿掉**：它是「publish 有被啟動」的證據（「沒有回執」與「回執說失敗」
+    是兩件事）。只輪換，不靜音。launchd 每次起行程才開 StandardOutPath，
+    所以這一輪寫進改名後的那份、下一輪自動開新檔，不會掉行。
+    兩份合計約 10 MB ≈ 四個月的紀錄。任何錯誤都吞掉 —— 輪換失敗不能擋發布。
+    """
+    p = outbox / "publish.log"
+    try:
+        if p.stat().st_size > LOG_ROTATE_BYTES:
+            os.replace(p, outbox / "publish.log.1")
+    except Exception:                                    # noqa: BLE001
+        pass
+
+
 def main(argv) -> int:
     if len(argv) != 4:
         print(__doc__)
         return Exit.BAD_INPUT
     outbox, repo, system_id = Path(argv[1]), Path(argv[2]), argv[3]
+    _rotate_log(outbox)
 
     err = check_destination(repo, system_id)
     if err:

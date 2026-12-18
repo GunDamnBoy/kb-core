@@ -325,6 +325,13 @@ publish 的回執從 09-23 起連六期響 `already-published-prewritten`；
 
 **沒有回執**與**回執說失敗**是兩件不同的事：前者代表 `publish` 根本沒跑。
 
+**回執帶 `history` 就是這份草稿之前失敗過**（2026-12-18 起）。回執每一輪整份覆寫，
+所以最後一份是 `exit 0` 不代表一路順利：2026-12-17 連 15 輪 `exit 15 @ worktree-dirty`、
+16 分鐘後自癒，最後一份回執是 `exit 0 @ already-published`，**在回執上跟順利發布一模一樣**。
+現在之前的回執會摺成 `history`（同一個 exit／stage 合成一筆，記 `n` 與起訖）。
+**看到 `history` 就在執行報告寫一句**：卡在哪個 stage、幾輪、多久。
+`exit 0 @ already-published` 而沒有 `history`，才是單純的補推。
+
 **而「根本沒跑」曾經是假的。**（2026-09-16 加）`publish.py` 的 `git()` 是 `check=True`，
 2026-09-15 起 `git` 這支指令本身對每一個子指令回 exit 69，於是它在最後一步丟出
 未攔截的例外、整支行程死掉、**回執一份都沒寫**——publish 明明跑了、跑到底了，
