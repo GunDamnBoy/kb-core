@@ -3424,3 +3424,26 @@ E 27,573／F 32,887／G 32,407）—— **這就是 `strip_maintainer_only()` �
 - ~~未確認 approved sites 是否實際列出 wsj.com、nytimes.com、rss.nytimes.com~~ **已確認**：使用者隨後的截圖顯示 approved sites 列有 www.wsj.com、www.nytimes.com、rss.nytimes.com（另有 investors、politico.eu、livemint、politico.com、thehill 各數筆重複項，重複無害）。
 - `browser_batch` 的預檢即使網站已核准仍會回「requires the user to confirm each action」／`permission_required`，改成單步呼叫才通（IBD、Politico.eu、Mint、politico.com、The Hill 皆如此）。前言未記，採集員可能多花時間。
 - `owners_fallback` 的兩輪週末實交量（12-13、12-14）一併刪除；B（WaPo）週末金融連兩輪 0 的觀察留在 12-14 執行報告。
+
+## 2026-12-18｜權限清單加回、日銀日日本組、前言實測更新、直播頁規則
+
+**動到哪些檔**：
+- `advisory/anchors.json`：加回 `chrome_confirm_required`（`since` 2026-12-15、`_since_history` 記兩段期間、`domains` 七個＝12-14 的六個＋`www.politico.com`、`probe` www.wsj.com、`owners_fallback`）。平日表改以 12-17 手排實交量為底、依 12-18 調整（歐洲 A2＋B3、美政 E 6）；週末表沿用第一次的 ~推算版。其餘鍵 load 後與備份逐一相等。
+- `skills/advisory/SKILL.md` 步驟 5「已知的結構性偏薄」加一條：日銀決議當天與次一輪，A 的 Bloomberg 預留 2 篇給日本組、從 C 的日本配額扣。
+- `advisory/BRIEF.md` 第五節 `url` 條加一段：單一主題、網址固定的直播頁可當 `url`（CNBC 每日收盤直播、MarketWatch `/livecoverage/<主題>`），多主題滾動／卡片牆不行（WSJ `/livecoverage/`、WaPo 串流頁），用了要在 `about.notes`〈口徑〉具名。
+- `scripts/advisory/preamble.md`（並重跑 `slice_preamble.py`）：第二節 `get_page_text` 的 Bloomberg 反例、「Repeat the identical call」擴及 `browser_batch`；第六節 MarketWatch `/livecoverage/`、WaPo（串流頁比例、AP 網址帶 UUID、站內搜尋帶日期、`/world/iran/` 404）、Fierce `/rss/xml` 連兩次 0 item；第七節證交所網域在 Chrome「Navigation … not allowed」時改 curl 打前一交易日、鉅亨 `tw_futures` 失效；第七之二節 CME 頁註時刻與前言不符、**EIA 週五輪規則更正**。
+
+**量測**（皆 12-18 當輪）：
+- 主線 07:34–07:38 實測 wsj.com／rss.nytimes.com／nytimes.com／investors.com／politico.eu `navigate` 成功、第一次 `javascript_tool` 逾時；G 實測 livemint.com 同樣逾時。12-15、12-16、12-17 三版 `about.notes` 第一條記同一現象。**12-14 使用者已核准且截圖可見，核准沒有留住——原因待查**，所以這次在 `_` 寫明刪除前要連兩輪 `probe` 可讀。
+- 12-17 手排改派實交：美股 11、AI 11、金融 7、地緣 7、美政 7、歐洲 3（B 3／4）。12-18 B 只讀 WaPo 交 8／派 12（15 篇額度：3 篇串流頁、2 篇出窗、1 篇截短網址 404）。新平日表各組合計：美股 11、AI 11、金融 7、地緣 7、美政 8、歐洲 5，皆高於下限；B 合計 9。
+- 日本組 12-18 為 6／下限 6：C 的 Nikkei 讀滿 15 篇，見聞日本稿 2 篇（1 篇 member）；日銀決議在台北中午前後、07:30 輪次結構上拿不到。
+- **EIA**：舊前言寫「週五那一輪不要把 EIA 週報排進配額…當輪零可交」，12-02 改寫審核已列待查（本檔該日「舊文本身就有的疑點」）。12-18 週五輪 D 實測天然氣 supplement 頁 `Release Date` 12/17、落窗成卡——週四 10:30 ET＝台北週四 23:30（冬令），在起點週四 07:00 的窗口內。**這條錯了至少十幾個週五：它藏住的方式是「少交一格能源卡」本來就被當成預期**（SKILL 3-3 寫「能源組每週會少一到兩格，那是預期的」），所以沒有任何東西會叫。
+
+**怎麼驗的**：`py_compile` 通過；檢查自檢 0 失敗；`advisory_verify` 對 2026-12-18 為 19 PASS · 0 WARN · 0 FAIL；`anchors.json` 與 141 個資料檔皆可 `json.load`；`slice_preamble.py --check` 七份一致、exit 0；資料 repo 無 symlink。新的 `owners_fallback` 平日表逐組加總對過下限（見量測）。
+**怎麼倒回去**：`anchors.json` 刪掉 `chrome_confirm_required` 整鍵；`SKILL.md`、`BRIEF.md`、`preamble.md` 各刪掉本次加的那一段（皆為整段附加，錨點見上）後重跑 `slice_preamble.py`。改前備份在當輪工作目錄 `bak_*`（沙箱暫存、不保證留存）。
+**當時已知的風險**：
+- 權限核准為什麼沒留住沒有查到；若 Chrome 擴充套件每次重啟就重設，這個鍵會長期存在。`owners_fallback` 仍是**沒有程式在讀**的暫行條款，`dispatch_wellformed` 只驗 `groups[].owners`。
+- `probe` 只測 WSJ：部分恢復（例如 NYT 先恢復）要等 WSJ 恢復才會被發現。
+- 日銀日規則靠派工端判斷「今天是不是日銀決議日／次一輪」，沒有寫行事曆；判錯只會少預留，不會出錯。
+- 直播頁規則放寬了 BRIEF 第五節的字面；沒有檢查程式能分辨單一主題與多主題直播頁，靠 `about.notes` 具名讓人工能查。
+- EIA 節日週下期發布日兩頁矛盾（12/23 對 1/7），前言寫「以 supplement 公告為準、兩個值都回報」，未查證。

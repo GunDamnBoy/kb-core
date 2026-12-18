@@ -39,7 +39,7 @@
 **列表頁預篩、正文開頁。**
 
 - 掃列表可以用 `fetch`；**讀正文一律 `navigate`**。`fetch()` 取 HTML 再解析不等於實際開頁（IBD 用 `fetch()` 只得付費牆前導段）。
-- **`get_page_text` 在 Bloomberg、MarketWatch 上會嚴重低估內文**（只回前一到三段或側欄）。拿它的結果判定文章被擋是錯的。
+- **`get_page_text` 在 Bloomberg、MarketWatch 上會嚴重低估內文**（只回前一到三段或側欄）。拿它的結果判定文章被擋是錯的。**2026-12-18 A 實測反例**：Bloomberg 13 篇以 `navigate` 後單獨一次 `get_page_text` 讀，每篇都取到全文（3 次首回「No text content」、間隔重取即得）。所以它在 Bloomberg 可以當讀正文的工具，**但判段數仍用 `article p`**；MarketWatch 未複驗。
 - **等待用輪詢，不用固定秒數**（固定 4 秒不夠）。輪詢上限預設 12 秒，明顯拖慢採集就降到 8 秒；**上限是每一家自己的事**，個別來源較長的上限寫在第六節該列（例：ECB 交叉驗證頁 60–70 秒、華爾街見聞 30–70 秒）。
 - **⚠️ `navigate` 之後不要用第一次量到的數字下判定。** 剛導完的頁面常是 **0 段 ＋ `document.title` 只剩網域**，那個樣子跟被擋、跟選擇器沒對上、跟「這家今天沒東西」**長得一模一樣**，其實只是還沒渲染完（等 5–6 秒重量就完整）。
   - **`navigate` 與量測拆成兩次工具呼叫**（往返延遲本身就給了 1–2 秒），量測那一次內部再輪詢到內文出現為止；WSJ 另需捲動一次（見第六節該列）。
@@ -56,7 +56,7 @@
     4. **群組重建之後（第 2 或第 3 步），立刻再叫一次 `tabs_create_mcp` 開一個你自己的分頁、只用那一個。** 重建後的第一個分頁正是其他人退到不帶 tabId 的 `navigate` 時會落到的那一個，不是安全的工作分頁。
   - **重建後的群組不再是你獨佔的：`tabs_close_mcp` 之前要確認那個 tabId 真的是你自己建的。** 關錯會把別人正在讀的頁面關掉，對方那邊看起來像「群組消失」，會再觸發一次重建、連鎖下去。
 - **一次 `browser_batch` 只碰一個網域。** 跨網域的批次會在第二個網域失敗。
-- **`javascript_tool` 回「Repeat the identical call」是工具層的自動審核，不是失敗**：換網域（有時同一頁）後的第一次呼叫常回這句，**原樣重送一次就過**，不計入熔斷；連兩次都回這句時，先叫一次 `get_page_text` 再送（2026-12-12 七名採集員都遇到）。
+- **`javascript_tool` 回「Repeat the identical call」是工具層的自動審核，不是失敗**：換網域（有時同一頁）後的第一次呼叫常回這句，**原樣重送一次就過**，不計入熔斷；連兩次都回這句時，先叫一次 `get_page_text` 再送（2026-12-12 七名採集員都遇到）。**2026-12-18 七名採集員都回報「幾乎每次換頁都出現」，`browser_batch` 也會（含只放 `navigate`＋`get_page_text` 的批次），有時重送也不過**：遇到就改成單步呼叫，單獨的 `navigate` 與 `get_page_text` 不會觸發。
 - **回「No response to the Claude in Chrome permission prompt before it timed out」＝那個網域要人工確認，排程裡沒有人能按**：不要重試，**立刻關掉那個分頁**（卡在提示上的分頁再導航到任何網域都會逾時）、`tabs_create_mcp` 開新的，在回報〈下游應知〉具名寫出網域。任務卡列為「權限提示（未開）」的網域一律不要開。
 
 ## 三、擋源三分
@@ -291,11 +291,11 @@ WGC goldhub 的 ETF 流向（需登入）、MOPS 舊網頁版表單頁（會被�
 | 原油現貨日序列 | `eia.gov/dnav/pet/pet_pri_spt_s1_d.htm` | **現貨口徑**，與期貨分開標。**⚠️ 它是週更、不是日更**：隨《週度石油狀況報告》一起更新，最新資料日可能距當天近一週（曾見 6 個日曆日）。頁面健康、選擇器正常，只是資料舊。**每次取值都要讀頁上的 `Release Date` 與 `Next Release Date` 並寫進卡片**，不要假設它接近今天 |
 | ~~每日一則能源短文~~ | ~~`eia.gov/todayinenergy/`~~ | **不要排進每日行程**：列表頁最新停在 July 22, 2026 |
 | 原油／黃金期貨報價 | `cmegroup.com/markets/energy/crude-oil/light-sweet-crude.quotes.html`、`/markets/metals/precious/gold.quotes.html` | **口徑是 Globex「最後成交價」、非結算價、延遲 ≥10 分鐘**，寫卡務必標明。同頁另有全月份曲線與 CVOL（30 天隱含波動率）。**⚠️ React 表格頁，輪詢條件盯 DOM 節點數、不要盯 innerText 字串**：輪詢 `document.querySelectorAll('table tr').length > 3`；只等月份字樣拿到的 `body.innerText` 全是頁尾，看起來像讀不到。表格第 2 列回 `[BLOCKED: Base64 encoded data]`（走勢縮圖），不影響資料列，略過即可。**⚠️ Brent 用 `brent-crude-oil-last-day.quotes.html`（BZ 系列，近月代碼形如 `BZX6`；settlements 頁同樣是 BZ 系列）**；`brent-crude-oil.quotes.html`（BB 系列）全月份成交量 0、LAST 全是 `-`，看起來像頁面壞了。當日結算美東 23:55 CT 才貼（台北次日 12:55 夏令 CDT／13:55 冬令 CST），**台北早上的輪次一律取不到當日結算，要用這一頁** |
-| 期貨官方結算價 | `…/light-sweet-crude.settlements.html`、`…/gold.settlements.html` | **⚠️ 預設交易日不是「今天」，一定要先讀頁上的 TRADE DATE 欄**（與頁註 `Last Updated … 11:55:00 PM CT`）。貼出時點見上一列，所以台北早上讀到的是前一交易日（頁面正常，只是資料日晚一天）。**連假後第一個台北早上會落後兩個日曆日，那是算得出來的、不是異常。** 要當日價格改用 `*.quotes.html`（口徑不同，見上一列）。**⚠️ 合約月在 Quotes 與 Settlements 兩頁可能不一致，寫卡務必明寫合約月** |
+| 期貨官方結算價 | `…/light-sweet-crude.settlements.html`、`…/gold.settlements.html` | **⚠️ 預設交易日不是「今天」，一定要先讀頁上的 TRADE DATE 欄**（與頁註 `Last Updated … 11:55:00 PM CT`；**2026-12-18 實測頁註寫 `16 Dec 2026 07:00:00 AM CT`**，但結算數字與前值＋漲跌對得上，所以判資料日以 `TRADE DATE` 為準、不要拿頁註時刻判新舊）。貼出時點見上一列，所以台北早上讀到的是前一交易日（頁面正常，只是資料日晚一天）。**連假後第一個台北早上會落後兩個日曆日，那是算得出來的、不是異常。** 要當日價格改用 `*.quotes.html`（口徑不同，見上一列）。**⚠️ 合約月在 Quotes 與 Settlements 兩頁可能不一致，寫卡務必明寫合約月** |
 | 美國公債未償餘額 | `api.fiscaldata.treasury.gov`（Debt to the Penny） | 走 `web_fetch`。**沙箱的 `curl` 被代理擋（403 after CONNECT）**，不要用 shell |
 | FRED 序列（OAS 等） | `fred.stlouisfed.org/graph/fredgraph.csv?id=<series>` | **只有 Chrome 同網域 fetch 走得通**：先 `navigate` 到 `fred.stlouisfed.org` 任一頁，再用 `javascript_tool` 對這個路徑發 fetch。`web_fetch` 回 `Content-Type: application/csv` ＋ `[binary data]`（拿不到內容），沙箱 `curl` exit 56。**OAS 序列固定落後兩個交易日**，取到最新那一點就好、並寫明它的資料日期 |
 
-**⚠️ 台北早上的輪次讀 EIA，永遠只會讀到美東前一天晚上的狀態，所以「今天發布」的 EIA 資料在台北早上一律拿不到**（與 CME 結算頁晚一天是同一個結構性原因）。**排 EIA 進配額時，看的是「上一次發布」而不是「下一次發布」，`Next Release Date` 落在今天的那一份要到明天那一輪才拿得到。** **週五那一輪不要把 EIA 週報排進配額**：石油庫存週報週三、天然氣庫存與敘事週四發布，對起點在週四 07:00 的窗口當輪零可交；美國假日（如勞動節那週）會讓週報順延。**這是行事曆問題不是來源問題**，不要記進來源健康度。**每次取值一律把頁上的 `Release Date` 與 `Next Release Date` 兩個欄位都讀出來寫進回報**，不要只回一個數字 —— 那個數字本身不會告訴你它有多舊。
+**⚠️ 台北早上的輪次讀 EIA，永遠只會讀到美東前一天晚上的狀態，所以「今天發布」的 EIA 資料在台北早上一律拿不到**（與 CME 結算頁晚一天是同一個結構性原因）。**排 EIA 進配額時，看的是「上一次發布」而不是「下一次發布」，`Next Release Date` 落在今天的那一份要到明天那一輪才拿得到。** **週五那一輪只有天然氣週報可交、石油週報不可交**：石油庫存週報週三 10:30 ET 發布（台北週三晚間，落在週四那一輪），天然氣庫存與敘事週四 10:30 ET 發布＝台北週四 22:30（冬令 23:30），**落在週五那一輪的窗口（起點週四 07:00）內**——2026-12-18 週五輪 D 實測 `naturalgas/weekly/supplement/` 的 `Release Date` 為 12/17、成卡。（本句舊版寫「週五那一輪零可交」，與本段第一句的推理矛盾，2026-12-02 改寫審核時已列待查，12-18 實測更正。）**節日週發布日會挪**：12-18 同一輪表格頁寫 `Next Release Date` 12/23，supplement 頁卻公告 12/24、12/31 停發、下一期 1/7——兩頁矛盾時以 supplement 頁公告為準並在回報寫出兩個值，待維護端查證；美國假日（如勞動節那週）會讓週報順延。**這是行事曆問題不是來源問題**，不要記進來源健康度。**每次取值一律把頁上的 `Release Date` 與 `Next Release Date` 兩個欄位都讀出來寫進回報**，不要只回一個數字 —— 那個數字本身不會告訴你它有多舊。
 
 **CORS 邊界**：`ir.eia.gov/wpsr/*.csv` 與 `ir.eia.gov/ngs/*` 從 `www.eia.gov` 發 `fetch` **一律被 CORS 擋**；`www.eia.gov/dnav/pet/hist_xls/*.xls` 回 200 但是二進位 XLS。**能用 HTML 表格就用 HTML 表格。**
 
