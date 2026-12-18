@@ -98,13 +98,13 @@
  "bloomberg": {
   "appleId": "296237493",
   "name": "Bloomberg Surveillance",
-  "hosts": "依版本而定，先看集數標題：音訊主集（平日）Tom Keene, Paul Sweeney（常見代班 Alexis Christoforous、Damian Sassower）；週末 Bloomberg Money 版 Tom Keene, Scarlett Fu；標題為「Bloomberg Surveillance TV: <日期>」的電視版 Jonathan Ferro, Lisa Abramowicz, Annmarie Hordern",
+  "hosts": "依版本而定，先看集數標題：音訊主集（平日）Tom Keene, Paul Sweeney（常見代班 Alexis Christoforous、Damian Sassower、Doug Krizner）；週末 Bloomberg Money 版 Tom Keene, Scarlett Fu；標題為「Bloomberg Surveillance TV: <日期>」的電視版 Jonathan Ferro, Lisa Abramowicz, Annmarie Hordern",
   "limit": 20
  },
  "gsx": {
   "appleId": "948913991",
   "name": "Exchanges at Goldman Sachs",
-  "hosts": "Allison Nathan, George Lee, Alison Mass (Great Investors series)",
+  "hosts": "Allison Nathan, George Lee, Alison Mass, Tony Pasquariello (Great Investors series; Tony Pasquariello hosted 2026-12-18)",
   "wpm": 180
  },
  "fwdguidance": {

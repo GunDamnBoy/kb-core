@@ -31,7 +31,7 @@
 
 ## 照這三份做（全部要讀）
 
-1. `kb-core/podcast/BRIEF.md` —— 什麼算對的產出，第七節有五條當期失敗判準
+1. `kb-core/podcast/BRIEF.md` —— 什麼算對的產出，第七節有四條當期失敗判準
 2. `kb-core/podcast/anchors.json` —— 每一個數字（篇幅級距、每集件數、受控詞表、去重）
 3. `kb-core/scripts/podcast/preamble.md` —— 撰寫 subagent 的規則，派工時整份給它
 
@@ -210,6 +210,13 @@ Acquired 動輒四個半小時，踩得到這一條。（08-23 的 latentspace �
   而 Chrome 擴充讀頁時會跳出要人按「Allow」的權限提示——12-10、12-12 兩輪都卡在那裡逾時，跟 09-12 是同一個形狀。
   所以排程輪次的 Unhedged **不去抓、直接退第二層**，`source` 寫「入口失效（排程輪次不走 Chrome，官方稿留待互動對話補）」；
   其餘 A 類只走 AGENT_BRIEF 第 1 節指定的非瀏覽器那條路，走不通就退第二層，**不要換工具或瀏覽器再試一次**。
+- **排程輪次也不抓 MacroVoices、Latent Space、Exchanges at Goldman Sachs 的官方稿（2026-12-18 起，使用者決定）。**
+  三檔在排程輪次的取回是結構性失敗、不是偶發：Latent Space 的 archive API 自 12-06 起經 `WebFetch` 回 `robots_disallowed`；
+  MacroVoices 列表頁 12-12 回空表格、12-18 回登入頁，PDF 逐字照錄 10-10 起全被拒；Goldman Sachs 當集頁 `WebFetch` 回 `client_error`
+  或只有頁框（09-02、10-14、12-16、12-18）。每天照試只是重撞。**直接退第二層**，`source` 照實寫
+  「排程輪次不抓官方稿（2026-12-18 起），官方稿留待互動對話補」，回報的 A 類必答項寫同一句即可。
+  **Acquired 與 Dwarkesh 照舊去抓**（>120 分鐘的照第 1 之二步開頭的例外直接用 podfetch 稿）。
+  入口在互動對話裡修好、實測走得通之後，再把該檔從這條移除。
 - **排程輪次一律不呼叫 `request_access`。** 需要逐次核准的站在無人值守下必然卡住
   —— `ft.com` 被標為 high-risk，核准視窗上明寫 "asks before each visit"，
   **連 `scope: site` 都不會留存**。要補抓就留到互動對話裡手動跑。

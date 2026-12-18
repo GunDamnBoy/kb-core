@@ -97,7 +97,7 @@ def build(draft, repo: Path):
 
 
 # 這個站的 index entry 只需要導覽用的六欄——它不做跨日推理，
-# （跨日的帳本 `data/observations.json` 已於 2026-12-18 凍結退場。）
+# 跨日的帳本 `data/observations.json` 已於 2026-12-18 凍結退場，索引也不帶它。
 INDEX_FIELDS = ("date", "label", "short", "episodeCount", "shows", "file")
 
 WD = "一二三四五六日"
