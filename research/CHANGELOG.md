@@ -17,7 +17,21 @@
 之後沒有任何東西再叫。12-21 退回補寫（數字見 W38 notes 最後一條），`--publish` 後回執 exit 0（commit `9bc4c28`），線上 W38 = 60 份。
 **這個洞的形狀**：被閘門擋下的補登期，草稿被移走之後就從所有回執與哨兵的視野裡消失 —— 線上那一期仍是 exit 0 的舊版。
 
-**沒做**：篇幅分層改看「扣除揭露頁後的頁數」（實測 302 份有 79 份會降一層），等使用者定數字。
+**四、快評層（使用者同意）。** `anchors.summary_tiers.quick_note`：扣掉揭露頁後實質內容 ≤ 2 頁 → 目標 1,800、區間 1,500–2,400。
+判準集中在 `dossier.tier_for()`，`assemble.py`、`tools/check_part.py`、卷宗三處都改呼叫它（之前各自一份 `tier_of`）。
+**只套用在 `extracted_at` ≥ 2026-12-21 的報告**：已發布的報告帶著 `tier_band` 上線，回頭改算會讓下一次補登被 `append_only` 擋（exit 11）。
+驗：已發布 302 份逐份比 `tier_for(d)` 與線上 `tier_band`，0 份不同；以野村 1335687 模擬新入庫 → 走快評層（實質 1 頁）。
+`preamble.md`、`BRIEF.md` 的分層句各補一句。原本那三份 `tier_of` 沒刪（dossier 的仍被 `tier_for` 用；assemble／check_part 的已不被呼叫）。
+
+**五、`2026-08-28-citi-us-economics-weekly` 記為已知遺失。** Drive 現存與垃圾桶都沒有；`filed/2026-08/US Economics Weekly.pdf` 是 08-21 期（sha256 `ce09e6…` 對 `46bcbf…`）。
+抽取結果加 `source_lost` 欄位寫明原因；`extract.py` 看到這一欄就印成一行「已知遺失」，不再每輪要人去 Drive 找。它仍然不是孤兒、`--prune` 不碰它。
+
+**六、`watch.external_binaries` 只對 `kb-core/launchd/` 裡有的排程下判決。** 原本 morningbriefpush／reviewpilot／socialsaver／ws.*／aicredit.*／bubble.twexport／inline-weekly
+這些不在 kb-core 版控裡的 `com.kenny.*` 排程讓**每一套**的 watch 每 12 小時 FAIL。改成只數不查（ok 訊息帶「另有 N 支不檢查」），讀不到 `launchd/` 目錄就退回全查。
+`blind_to` 補一條。`verify.py --selftest` OK。**這一條是七套共用的檢查**，四套 watch 的行為都變了。
+
+**七、`research.title_resolved` 那 12 份的實況**（不是 12 份 JPM，回報曾寫錯）：JPM 5 份標題早已在 `title_fixture.json` 裡人工確認過、內容正確，WARN 只是因為這條不看 fixture；
+GS《USA》3 份與花旗 2 份是 `/Title` 被截在 139 字元；**野村 1320590、1320774 的標題是錯的**（取到「For more details on trades…」那句，真標題在圖片裡抽不出來）。
 
 ## 2026-12-20｜立場帳本的驗證機制退場（比照 podcast 12-18）
 

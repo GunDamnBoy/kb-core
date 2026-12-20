@@ -751,6 +751,18 @@ def main(argv=None):
         lost = [f for f in cands
                 if os.path.exists(os.path.join(parts_dir, os.path.basename(f)))]
         orphans = [f for f in cands if f not in lost]
+        # **使用者確認過找不回來的，記成「已知遺失」就不再每輪喊**（2026-12-21）。
+        # 判準是抽取結果裡有 `source_lost`（寫明日期與原因）；它仍然不是孤兒、仍然不會被 --prune 帶走。
+        def _known_lost(f):
+            try:
+                return bool(json.load(open(f, encoding="utf-8")).get("source_lost"))
+            except Exception:
+                return False
+        known = [f for f in lost if _known_lost(f)]
+        lost = [f for f in lost if f not in known]
+        if known:
+            print(f"\n已知遺失 {len(known)} 份（原文找不回來、已記錄，抽取文字保留）："
+                  f"{[os.path.basename(x) for x in known]}")
         if lost:
             print(f"\n**{len(lost)} 份已發布、但原文既不在 inbox 也沒有封存**："
                   f"{[os.path.basename(x) for x in lost]}")

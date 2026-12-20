@@ -38,6 +38,9 @@ def count(s):
     return len(re.sub(r"\s+", "", s))
 
 
+from dossier import tier_for  # noqa: E402  篇幅層的唯一判準（2026-12-21）
+
+
 def tier_of(pages):
     for t in A["summary_tiers"]["tiers"]:
         if t["under_pages"] is None or pages < t["under_pages"]:
@@ -70,7 +73,7 @@ def main(argv):
     ok = []
 
     # 1. 篇幅
-    n, t = count(part.get("summary", "")), tier_of(d["pages"])
+    n, t = count(part.get("summary", "")), tier_for(d)
     lo, hi = t["chars"]
     if n < lo:
         bad.append(f"篇幅 {n:,} < {lo:,} **不足**（{d['pages']} 頁 → 目標 {t['target']:,}）")

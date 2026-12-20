@@ -72,6 +72,9 @@ def week_range(week):
     return [mon.isoformat(), (mon + dt.timedelta(6)).isoformat()]
 
 
+from dossier import tier_for  # noqa: E402  篇幅層的唯一判準（2026-12-21）
+
+
 def tier_of(pages):
     for t in A["summary_tiers"]["tiers"]:
         if t["under_pages"] is None or pages < t["under_pages"]:
@@ -250,7 +253,7 @@ def main(argv=None):
     n_made, n_reused, n_adopted = 0, 0, 0
     for slug, d in sorted(ex.items(), key=lambda kv: (kv[1]["date"], kv[0]), reverse=True):
         p = parts[slug]
-        n, t = count(p["summary"]), tier_of(d["pages"])
+        n, t = count(p["summary"]), tier_for(d)   # 篇幅層的唯一判準在 dossier.tier_for
         lo, hi = t["chars"]
         if n < lo:
             warn.append(f"{slug} {n} < {lo} **不足**")

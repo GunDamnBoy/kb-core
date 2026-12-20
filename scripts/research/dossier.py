@@ -141,6 +141,25 @@ def tier_of(pages):
     return A["summary_tiers"]["tiers"][-1]
 
 
+def content_pages(d):
+    """實質頁數：第一頁 ＋ 揭露段之前的內文頁（`anchors.summary_tiers.quick_note`）。"""
+    return 1 + disclosure_start(d.get("body") or [])
+
+
+def tier_for(d):
+    """**篇幅層的唯一判準**（2026-12-21 起 assemble／check_part／卷宗都走這一支）。
+
+    `extracted_at` 不早於 `quick_note.effective_from`、且實質頁數 ≤ `max_content_pages`
+    的報告走快評層；其餘照總頁數走原三層。不回溯的理由寫在 anchors 的 `_effective_from`。
+    """
+    q = A["summary_tiers"].get("quick_note")
+    if q and (d.get("extracted_at") or "")[:10] >= q["effective_from"] \
+            and content_pages(d) <= q["max_content_pages"]:
+        return {"under_pages": None, "target": q["target"], "chars": q["chars"],
+                "quick_note": True}
+    return tier_of(d["pages"])
+
+
 def head(line, n=68):
     """每一頁的第一句可讀的話，當目錄用。"""
     for raw in line.split("\n"):
@@ -151,7 +170,7 @@ def head(line, n=68):
 
 
 def build(d):
-    pages, t = d["pages"], tier_of(d["pages"])
+    pages, t = d["pages"], tier_for(d)
     lo, hi = t["chars"]
     themes = "\n".join(f"  - {g['name']}" for g in ADV["groups"])
     body = d.get("body") or []
@@ -160,7 +179,10 @@ def build(d):
     L = [f"# 卷宗｜{d.get('broker','?')}　{d.get('title','?')}", "",
          f"- slug：`{d['slug']}`",
          f"- 日期：{d.get('date','?')}　頁數：**{pages}**　抽取器：{d.get('engine','?')}",
-         f"- **精華目標 {t['target']:,} 字（區間 {lo:,}–{hi:,}）**", "",
+         f"- **精華目標 {t['target']:,} 字（區間 {lo:,}–{hi:,}）**"
+         + ("　—— 快評層：扣掉揭露頁後實質內容只有 "
+            f"{content_pages(d)} 頁（`anchors.summary_tiers.quick_note`）" if t.get("quick_note") else ""),
+         "",
          "---", "",
          "## 規格：你需要的規則全在這裡，不用去別的地方找", "",
          "**字數怎麼算**（`assemble.py` 的 `count()`，會覆寫你自報的數字）：",

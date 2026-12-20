@@ -22,6 +22,7 @@ Mac 關機 ＋ Actions 停掉 —— 沒有任何東西會發現。不接外部�
 payload 形狀：{"now": ISO8601, "heartbeat": {...}|None}
 """
 import datetime as dt
+from pathlib import Path
 
 from kbcore.check import Check, fail, ok, register, skipped, warn
 from kbcore.env import OPTIONAL_BY_LABEL, REQUIRED_BINARIES
@@ -160,6 +161,20 @@ def _external_binaries(p):
         return skipped("找不到任何 com.kenny.* 的 plist —— 無法判定，"
                        "這不是「沒問題」")
 
+    # **只對 kb-core 自己管的排程下判決（2026-12-21）。** 這條原本掃 `~/Library/LaunchAgents`
+    # 裡所有 `com.kenny.*`，於是 morningbriefpush／reviewpilot／socialsaver／ws.*／aicredit.*
+    # 這些**不在 kb-core 版控裡**的排程，讓每一套的哨兵每 12 小時紅一次 ——
+    # 跟 `sentinel_alive` 修掉的是同一種固定響的警報。判準：`kb-core/launchd/` 底下有那支 plist。
+    # 讀不到那個目錄就退回全部都查（舊行為），不要因為看不到就放行。
+    managed = p.get("managed_labels")
+    if managed is None:
+        ld = Path(__file__).resolve().parent.parent / "launchd"
+        managed = {f.stem for f in ld.glob("com.kenny.*.plist")} if ld.is_dir() else None
+    others = []
+    if managed is not None:
+        others = sorted(l for l in plists if l not in managed)
+        plists = {l: v for l, v in plists.items() if l in managed}
+
     bad = []
     for label, info in sorted(plists.items()):
         if info.get("error"):
@@ -184,7 +199,8 @@ def _external_binaries(p):
                 for n, v in (info.get("optional") or {}).items() if v is None]
     if degraded:
         return warn("；".join(degraded))
-    return ok(f"{len(plists)} 支 plist 各自需要的指令都解析得到")
+    tail = f"（另有 {len(others)} 支不在 kb-core/launchd/ 的 plist 不檢查）" if others else ""
+    return ok(f"{len(plists)} 支 plist 各自需要的指令都解析得到" + tail)
 
 
 register(Check(
@@ -195,9 +211,12 @@ register(Check(
         "plist 的 EnvironmentVariables 實際寫的 PATH 與這裡宣告的不一致",
         "程式用的是別的外部指令而沒有登記進 REQUIRED_BY_LABEL",
         "plist 存在但沒被 launchctl 載入 —— 這條看檔案不看 launchctl",
+        "**不在 `kb-core/launchd/` 的 `com.kenny.*` 排程**（2026-12-21 起只數不查）—— "
+        "那些排程缺 PATH 或缺指令，這條不會出聲",
     ],
     run=_external_binaries,
-    fixture={"env": {"plists": {"com.kenny.x": {
+    fixture={"managed_labels": {"com.kenny.x"},
+             "env": {"plists": {"com.kenny.x": {
         "path": "/nowhere", "declared": True, "found": {"ffmpeg": None}}}}},
     no_boundary="找得到或找不到，沒有中間狀態",
     suite="watch",
