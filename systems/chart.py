@@ -196,8 +196,20 @@ def staged_paths(doc: dict, repo: Path) -> list:
     """
     date = doc.get("date", "")
     out = ["data"]
-    if date and (repo / "charts" / date).is_dir():
-        out.append(f"charts/{date}")
+    if not date or not (repo / "charts" / date).is_dir():
+        return out
+    # **只宣告 `charts[].files` 列到的圖檔，不宣告整個目錄**（2026-12-20）。
+    # 12-19 那一輪改題後，舊題的兩個圖檔還留在 `charts/<date>/`；整個目錄都會被 add，
+    # 排程只好在無人值守時請求刪檔許可，停了 21.5 小時才發布、哨兵判紅。
+    # 只推列到的檔，孤兒檔留在本機、不上線，排程就不必刪檔。
+    # 一個檔都列不出來時退回整個目錄（舊行為），不讓圖檔因此漏推。
+    files = set()
+    for c in doc.get("charts") or []:
+        for rel in (c.get("files") or {}).values():
+            if (isinstance(rel, str) and rel.startswith(f"charts/{date}/")
+                    and (repo / rel).is_file()):
+                files.add(rel)
+    out.extend(sorted(files) or [f"charts/{date}"])
     return out
 
 
