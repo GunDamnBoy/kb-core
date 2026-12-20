@@ -55,8 +55,8 @@ python3 ~/kb-core/tools/research_verify.py
 十四條檢查一次跑完。**FAIL 全部帶進報告**；`summary_length` 與
 `one_engine` 出 WARN 不擋，但要說出是哪幾份。
 
-沒有資料 repo 可看時 `chart_files_present` 與 `ledger_no_overdue`
-回 **SKIPPED 不是 PASS** —— 那跟「檔案都在、都判完了」是兩件事。
+沒有資料 repo 可看時 `chart_files_present`
+回 **SKIPPED 不是 PASS** —— 那跟「檔案都在」是兩件事。（`ledger_no_overdue` 已於 2026-12-20 隨驗證退場移除。）
 
 接著看三個回執與 log：
 
@@ -92,12 +92,7 @@ tail -5 ~/outbox/research/watch.log
   不必繞；而一個每次都得繞過的守衛，遲早會被繞過它不該被繞過的那一次。
 
 **exit 10（閘門）與 exit 11（守衛）是兩回事，回執的 `stage` 會說是哪一個。**
-補登舊報告最容易撞的是 exit 10 的 `research.ledger_no_overdue`：
-立場的 `due` 是報告日 + 3 個月，**一份幾個月前的報告一進帳本就已經逾期**，
-而 `data/stances.json` 是全域檔 —— **一份舊報告會擋住所有期別的發布**。
-`filed`（入庫日）是第二條線，逾期要同時超過兩條。
-真的遇到逾期時**不要代為批量改判「無法驗證」**：那條檢查的 `blind_to` 自己寫著，
-那正是它最容易誘發、而它擋不住的行為。
+（2026-12-20 之前，補登舊報告最容易撞的是 exit 10 的 `research.ledger_no_overdue`；那條已隨驗證退場移除，帳本不再擋發布。）
 
 ## 第 3 步：動手之前
 

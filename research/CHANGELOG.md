@@ -1,5 +1,28 @@
 # 外資報告資料庫 · 沿革
 
+## 2026-12-20｜立場帳本的驗證機制退場（比照 podcast 12-18）
+
+使用者決定：帳本不再要求回頭判決、不再擋發布；立場與原句照舊收、原句牆照舊。
+
+**動到哪些檔**：`checks/research.py`（第 13 條 `research.ledger_no_overdue` 移除，留退場註記）、
+`checks.lock`（刪這個 id）、`research/anchors.json`（`observations` 拿掉 `overdue_grace_days` 與 `_grace`，
+加 `_verification_retired`；`horizon_months`／`status_vocab` 保留，`assemble.py` 仍用來重建 `data/stances.json`）、
+`research/BRIEF.md`（三之二、第六節第 10 條）、`skills/maintain/research/MAIN.md`。
+**沒動**：`assemble.py`、`systems/research.py`（仍把帳本帶進 payload，沒有檢查讀它了）、
+repo 端 `index.html`（原句牆的到期／判決欄位要不要改，留給使用者在 Mac 上決定，避免沙箱弄髒 worktree 觸發 exit 15）。
+**同日補記（使用者要求）**：`~/broker-research-digest/index.html` 原句牆已改 —— 拿掉「已到期待判」徽章與計數、「觀察中」不再顯示，已判的狀態與判決照舊顯示，頁首說明改寫。**這個檔不在 `staged_paths` 裡，沙箱也不能跑 git，所以要由使用者在 Mac 上 commit／push**；在那之前 research 的下一次發布會撞 exit 15（worktree-dirty）。倒回：`git checkout -- index.html`（未提交前）或 revert 那筆 commit。
+
+**量測**：退場時帳本 1,044 筆：觀察中 521、無法驗證 398、應驗 47、部分應驗 45、落空 33。
+逼出這次決定的是 W51（2026-12-20）的回執 exit 10：`ledger_no_overdue` 10 筆逾期（最久 17 天），整期擋下。
+
+**怎麼驗的**：見同日回報（`research_verify` 與 `verify.py --selftest`）。
+
+**怎麼倒回去**：`git revert` 本場的 kb-core commit；`checks.lock` 補回 `research.ledger_no_overdue`；
+`anchors.observations` 補回 `overdue_grace_days: 14`。
+
+**當時已知的風險**：「這句話三個月後對不對」這層篩選消失；`due` 欄位還在 stances.json 與站台上，
+讀者可能以為仍有人在追。觀點的收斂與對撞改由 `crosscut` 單獨承擔。
+
 ## 2026-12-17｜接摩根士丹利（第五家券商），並把類型／主題／地區放上站台
 
 **動到哪些檔**：`scripts/research/extract.py`（指紋、日期、身分、浮水印、三個新欄位）、

@@ -706,118 +706,12 @@ register(Check(
 ))
 
 
-# ── 13. 立場帳本：到期就要有人回頭判 ────────────────────────────────
-def _ledger_no_overdue(p):
-    """**這條是這個庫從「讀物」變回「證據」的那一根線。**
-
-    使用者當初要的是「未來驗證用」。而一筆記下來的立場，如果沒有任何機制
-    在三個月後叫人回頭判，那它跟一段讀過就算的文字沒有差別 ——
-    **而兩者在檔案裡長得一模一樣。**
-
-    形狀直接沿用 podcast 的 `ledger_no_overdue`（那套已經跑得好好的），
-    只有寬限期不同：週頻的東西逾期一週只代表一次機會沒做，日頻的代表七次。
-    **門檻要跟節奏走。**
-    """
-    led = p.get("ledger")
-    if led is None:
-        return skipped("payload 沒帶帳本 —— 這一輪沒有資料 repo 可看。"
-                       "**跟「都判完了」是兩件事**")
-    O = _A(p, "observations")
-    grace, vocab = O["overdue_grace_days"], O["status_vocab"]
-    now = dt.date.fromisoformat((p.get("now") or "")[:10]) if p.get("now") else None
-    if now is None:
-        return skipped("payload 沒帶 now")
-    items = led.get("items") or []
-    if not items:
-        return ok("帳本是空的 —— 還沒有立場入帳")
-    bad = [i for i in items if i.get("status") not in vocab]
-    if bad:
-        return fail(f"{len(bad)} 筆的 status 不在受控詞表裡："
-                    f"{sorted({i.get('status') for i in bad})[:4]} —— 值域的家在 "
-                    "`anchors.observations.status_vocab`，**跟 podcast 共用一套**")
-    # **一筆立場不會在它進到這個庫之前就逾期（2026-09-14 加）。**
-    #
-    # 報告依它自己的日期分期，而使用者會把幾個月前的報告丟進 inbox ——
-    # 2026-09-14 補登了一份 2026-04-17 的高盛報告，它的 `due`（報告日 + 3 個月）
-    # 是 2026-07-16，**一進帳本就已經逾期 60 天**。而 `data/stances.json` 是
-    # 一個全域檔，所以那 3 筆把**五期的發布一起擋掉了**，包括本來已經發布成功的 W37。
-    #
-    # 試過而放棄的解法：把 `due` 改成 `max(報告日, 入庫日) + 3 個月`。
-    # 實測 312 筆裡 **302 筆的 due 會改變** —— 入庫日幾乎總是晚於報告日，
-    # 於是那不是修補特例，是**把所有人的期限一起往後推**，而且會改到已發布的資料。
-    #
-    # 收下的作法是把「誠實的期限」與「合理的問責起點」分開：
-    # `due` 保持不動（分析師哪天說的，就從那天起算三個月 —— 那才是這個庫想問的問題），
-    # 但**逾期要同時超過 `due` 與「入庫日 + 寬限期」兩條線**。
-    # 你不可能遲到一個沒有人通知過你的會。
-    #
-    # `filed` 由 `assemble.py` 寫入；舊資料沒有這一欄時**退回只看 `due`**，
-    # 那是原本的行為 —— 不要因為缺欄位就默默放行。
-    over = []
-    for i in items:
-        if i.get("status") != vocab[0] or not i.get("due"):
-            continue
-        try:
-            d = (now - dt.date.fromisoformat(i["due"])).days
-        except ValueError:
-            continue
-        if d <= 0:
-            continue
-        filed = i.get("filed")
-        if filed:
-            try:
-                if (now - dt.date.fromisoformat(filed)).days <= grace:
-                    continue          # 才剛入庫，還沒有人有機會判它
-            except ValueError:
-                pass
-        over.append((d, i))
-    if not over:
-        watching = sum(1 for i in items if i.get("status") == vocab[0])
-        judged = len(items) - watching
-        return ok(f"{len(items)} 筆立場，觀察中 {watching}、已判 {judged}，沒有逾期")
-    over.sort(reverse=True, key=lambda x: x[0])
-    worst = over[0][0]
-    names = "、".join(i["id"][:34] for _, i in over[:3])
-    tail = f"…共 {len(over)} 筆" if len(over) > 3 else ""
-    msg = f"{len(over)} 筆逾期未判（最久 {worst} 天）：{names}{tail}"
-    return (fail(msg + f" —— 超過 {grace} 天的寬限期。"
-                 "**放著不判，這個庫就只是一堆讀過的字**")
-            if worst > grace else warn(msg))
-
-
-register(Check(
-    id="research.ledger_no_overdue",
-    covers="`data/stances.json` 裡沒有已過到期日、卻仍是「觀察中」的立場"
-           "（超過 anchors.observations.overdue_grace_days 才判 FAIL）；"
-           "且每筆的 status 都在受控詞表裡。"
-           "**逾期要同時超過 `due` 與「`filed` ＋ 寬限期」兩條線** —— "
-           "補登的舊報告一進帳本就已經過了 `due`，而在那之前沒有人有機會判它",
-    blind_to=[
-        "**判決下得對不對** —— 這條只看有沒有人判，不看判得準不準",
-        "**為了讓燈變綠而全部改判「無法驗證」** —— 擋不住，"
-        "而那正是這種檢查最容易誘發的行為",
-        "到期日訂得合不合理（報告日期 + 3 個月是慣例不是規則）",
-        "同一份報告的多筆立場其實該一起判",
-        "**沒有資料 repo 的輪次整條跳過**（SKIPPED，不是 PASS）",
-        "**`filed` 缺欄位的舊資料會退回只看 `due`** —— 那是 2026-09-14 之前的行為，"
-        "所以一批沒有 `filed` 的帳本在這條線上跟修正前一模一樣，而它不會出聲",
-        "**`filed` 本身可不可信** —— 它來自 `extracted_at`，"
-        "整批重抽會把它推成重抽當天，於是**看起來像剛入庫、寬限期重新開始**。"
-        "這條只讀欄位，分不出「真的剛入庫」與「剛重抽過」",
-        "**寬限期一過就再也擋不住的那一種拖延** —— 這條只保證「有機會判」，"
-        "不保證有人真的會去判",
-    ],
-    run=_ledger_no_overdue,
-    fixture={"anchors": {"observations": {"overdue_grace_days": 14,
-                                          "status_vocab": ["觀察中", "應驗"]}},
-             "now": "2026-12-31T00:00:00Z",
-             "ledger": {"items": [{"id": "a", "status": "觀察中", "due": "2026-09-01"}]}},
-    near_miss={"anchors": {"observations": {"overdue_grace_days": 14,
-                                            "status_vocab": ["觀察中", "應驗"]}},
-               "now": "2026-09-01T00:00:00Z",
-               "ledger": {"items": [{"id": "a", "status": "觀察中", "due": "2026-12-01"}]}},
-    suite="research",
-))
+# ── 13. 立場帳本（2026-12-20 驗證退場）────────────────────────────────
+# `research.ledger_no_overdue`（到期未判就擋發布）已隨驗證機制退場移除：
+# 不再要求回頭判決，帳本不擋發布。`data/stances.json` 照舊每輪重建（原句牆要用），
+# 既有的 `status`／`verdict` 由組檔沿用、不覆寫；新立場一律是「觀察中」，不再有人追。
+# 原句的逐字比對（`research.stance_grounded`）不受影響 —— 那是另一件事。
+# 舊實作用 `git log -p -- checks/research.py` 查。
 
 
 # ── 14. 圖表規格填在該填的欄位裡 ────────────────────────────────────

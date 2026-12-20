@@ -104,7 +104,6 @@ research.chart_files_present
 research.chart_grounded
 research.chart_spec_wellformed
 research.identified
-research.ledger_no_overdue
 research.no_duplicates
 research.no_pii
 research.one_engine
