@@ -83,6 +83,11 @@ if [ ! -x "$PY" ]; then
   exit 14
 fi
 
+# 子代理近似表 → metrics/usage_approx.csv（2026-12-20 加）。**另一份檔，不碰 usage.csv**，
+# 理由在 tools/usage_approx.py 開頭。內容沒變就不寫（kbcorepush 才不會每 10 分鐘推一次），
+# 失敗只記一行、不改這一支的 exit code —— 它是旁支，不能拖垮主量測。
+"$PY" "$KB/tools/usage_approx.py" >> "$LOG" 2>&1 || log "usage_approx.py 失敗（不影響 usage.csv）"
+
 # `~/outbox/*.usage.json` 是 advisory（回執在根目錄），`*/*.usage.json` 是其餘六套。
 # nullglob 讓「沒有 sidecar」變成空迴圈而不是一個字面值路徑。
 shopt -s nullglob
@@ -183,8 +188,24 @@ PY
   fi
 
   if [ ! -f "$TRANSCRIPT" ]; then
-    log "$SYS $DATE 的逐字稿不存在：$TRANSCRIPT —— 這一輪跳過（等下一次）"
     rc_all=12
+    # **這一支以前直接 continue，沒有走下面失敗分支的 STALE_DAYS 判斷**（2026-12-20 修）。
+    # 2026-09-26 那份 sidecar 寫的是容器路徑，永遠不會出現在 Mac 上，於是它從 09-26
+    # 起每 10 分鐘重試一次、寫一行日誌、讓這支 exit 12，一路重試了 85 天。
+    # **一個永遠重試的分支，跟一個永遠會響的計數器是同一種東西：它的訊號被它自己淹掉。**
+    AGE_D="$(/usr/bin/python3 -c "
+import datetime as dt, sys
+try:
+    print((dt.date.today() - dt.date.fromisoformat(sys.argv[1])).days)
+except Exception:
+    print(0)
+" "$DATE")"
+    if [ "$AGE_D" -ge "$STALE_DAYS" ]; then
+      mv "$SC" "$SC.failed"
+      log "$SYS $DATE 的逐字稿不存在：$TRANSCRIPT —— 已 ${AGE_D} 天，搬成 .failed，這一列要人來補"
+    else
+      log "$SYS $DATE 的逐字稿不存在：$TRANSCRIPT —— 這一輪跳過（等下一次，已 ${AGE_D} 天）"
+    fi
     continue
   fi
 

@@ -1,5 +1,68 @@
 # 每日五圖｜重建紀錄
 
+## 2026-12-20（日）晚｜讀取預算、均線暖身、kbusage 不再永遠重試、子代理近似表另存
+
+使用者在 `/maintain` 一次確認的五項（另兩項：刪檔許可已由同日下午那一筆做完；空輪次警示查證後不改——
+12-19 那天 13:10 排程缺口檔記了 ❌、15:20 上線檢查也推播了，publish.log 的「空輪次」只是它自己看得到的範圍）。
+
+### 1. 讀取預算（`skills/chart/SKILL.md` 步驟開頭、`prep_chart.py`、新增 `anchors_get.py`／`preview.py`）
+
+**起因**：2026-12-20 在外接碟的實驗室（`/Volumes/Media/Projects/chart-lab`，12-19 的輸入凍結重播、`claude -p` 量用量）
+拆了每一輪的寫快取。**最貴的不是必讀文件，是輪次自己去翻的東西**：整份 `anchors.json`、掃過去的日檔
+（一份約 4 萬字元）、一次讀 15–21 張上游卡片全文、看原尺寸 PNG（一張約 2,200 token）。
+其中三種會超過工具輸出上限、被轉存成檔案再讀一次。
+
+**它藏住的方式**：用字元數排名會排錯。中文約一字一 token，JSON／程式約三到四字元一 token；
+第一版（只換成中文摘要）字元少了 28%，寫快取一個 token 都沒少。要用每一次 API 呼叫的實際寫快取歸因才看得出來。
+
+**動到哪些檔**
+- `scripts/chart/prep_chart.py`：新增「近 7 期一覽」（slot／theme／kind／標題，軌道圖附 watch）；新增 `--cards 3,7,12` 精簡印多張卡（只有標題、本文、要點）。`--card N` 照舊。
+- `scripts/chart/anchors_get.py`（新）：只取指定幾格、去掉 `*_source`／`*_note` 等說明鍵；`--list`、`--full`。
+- `scripts/chart/preview.py`（新）：圖縮成 1000 寬再看；`--out` 必填、放資料 repo 外面（`~/outbox/chart/_work/_preview`）。
+- `skills/chart/SKILL.md`：步驟開頭加〈讀取預算〉六條。卡片上限 12 張，**超過也不寫進 `about.run`**（實驗室四輪都超過 8 張、都寫進了 about.run，那一欄會上網站）。
+
+**量測**（實驗室，Opus，同一份 12-19 輸入）：基準線 3 輪平均 $2.84、30 次來回、讀快取 2.52M、寫快取 208k；
+套用後 2 輪平均 $2.37（−16.5%）、25.5 次（−15%）、1.80M（−29%）、169k（−19%），`chart_verify` 都 0 FAIL。
+雜訊：基準線三輪標準差約 $0.29（10%），所以差距約兩個標準誤，**站得住但不是大勝**。
+實驗室的固定成本比雲端輪次低（同樣來回次數，讀快取約只有正式的三分之一），**正式輪次的省幅要以次日起的執行報告驗收**。
+
+**怎麼驗的**：`py_compile` 全過、`kbcore.report.selftest` 0 失敗、`build_series --selftest`、`fetch --selftest-cache`、
+`fetch_tw_price --selftest-offline` 全過；prep 對 12-19 實跑、`--cards` 實跑、`anchors_get --list` 實跑；兩 repo 零 symlink。
+
+**怎麼倒回去**：備份在 `/Volumes/Media/Projects/chart-lab/_bak-maint-1220/`（`prep_chart.py`、`SKILL.md`）；刪掉兩支新檔。
+
+**當時已知的風險**：e2-a 那一輪五張全是手工序列，5σ QA 只看有 `series` 的圖，等於沒做 QA。可能是隨機，不一定是這一版造成的 —— 前幾期回報要看一眼。
+
+### 2. 均線暖身（`scripts/chart/build_series.py`）
+
+**起因**：`materialize()` 先截 `since` 再算，`ma:N` 又在歷史不足時回累積平均 —— 標「N 日均線」的線，開頭 N−1 點是假的。
+2026-09-02 GLD `ma:200` 錯 123 點（最大 −1.9%）、2026-11-14 GLD `ma:50` 錯 6 點（+0.8%），登錄在 `chart/ERRATA.md`。
+`vol`／`pct` 只是起點晚 N 點，值沒錯。
+
+**動到哪些檔**：`_transform` 的 `ma:` 不足 N 點回 None；`materialize` 對窗口類轉換先用全歷史算、再截 `since`（`raw`／`rebase` 照舊先截，rebase 的基期就是 since）。`selftest` 加兩條回歸。
+**怎麼倒回去**：`/Volumes/Media/Projects/chart-lab/_bak-maint-1220/build_series.py`。
+**已知風險**：之後同一份 spec 畫出來的 ma 線會比舊期長出開頭那一段（以前是假的、現在是真的），跨期對照時不是同一條線。
+
+### 3. `kbusage.sh` 不再永遠重試（`launchd/kbusage.sh`）
+
+**起因**：「逐字稿不存在」那一支直接 `continue`，沒走失敗分支的 `STALE_DAYS` 判斷。09-26 那份寫了容器路徑的 sidecar
+因此從 09-26 起每 10 分鐘重試、寫一行日誌、讓 kbusage exit 12，**重試了 85 天**。
+**改法**：那一支也算年紀，超過 `STALE_DAYS` 就搬成 `.failed`。09-26 那份會在下一輪自己搬走。
+**怎麼驗的**：在暫存 HOME 放一份 09-26（85 天）與一份今天的 sidecar 跑一次：前者搬成 `.failed`、後者留著，日誌兩行各對。
+**怎麼倒回去**：`/Volumes/Media/Projects/chart-lab/_bak-maint-1220/kbusage.sh`。
+
+### 4. 子代理近似表另存（新增 `tools/usage_approx.py`、`kbusage.sh` 每輪呼叫、`metrics/MEASURE.md`）
+
+advisory 雲端輪次執行報告裡的近似表抄成 `metrics/usage_approx.csv`（12-12 起 9 列）。**不進 usage.csv**：
+它量的不是同一個東西（2026-12-20 近似合計 1,645.6k，12-08 前子代理有效 token 中位數約 11,170k），接在同一條線上會畫出不存在的「省了 85%」。
+內容沒變就不寫；失敗不改 kbusage 的 exit code。
+
+### 5. `usage.csv` 已知異常列（`metrics/MEASURE.md`）
+
+2026-12-19 chart `minutes=1295.7` 照實留著，登錄在 MEASURE〈已知異常列〉：多出的 21.5 小時是等刪檔許可，不是工作。
+`scripts/chart/RUN-PROMPT.md`〈這一輪不做的事〉同步補「不刪檔、不請求刪檔許可」（與 SKILL 同一句）。
+**雲端排程 prompt 本身這一次沒改** —— 輪次照 prompt 讀 kb-core 的 SKILL 正本，規則已在正本裡。
+
 ## 2026-12-20（日）｜publish 只推列到的圖檔，排程不再為刪舊圖停下來
 
 **起因**：2026-12-19 11:30 那一輪 11:39 已畫好五張圖，但改題前的兩個舊圖檔

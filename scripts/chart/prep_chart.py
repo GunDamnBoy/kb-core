@@ -532,6 +532,8 @@ def main(argv):
     ap.add_argument("date", nargs="?", default=None)
     ap.add_argument("--card", type=int, default=None,
                     help="印出第 N 張 card 的全文（選定題目之後才用）")
+    ap.add_argument("--cards", default=None,
+                    help="精簡印出多張 card（逗號分隔，例：3,7,12）：只留標題、日期、來源、本文、要點")
     ap.add_argument("-h", "--help", action="store_true")
     a = ap.parse_args(argv[1:])
     if a.help:
@@ -563,6 +565,31 @@ def main(argv):
             print(f"--card 要在 1..{len(cards)}", file=sys.stderr)
             return 12
         print(json.dumps(cards[a.card - 1], ensure_ascii=False, indent=1))
+        return 0
+
+    if a.cards is not None:
+        if adv is None:
+            print(e_adv, file=sys.stderr)
+            return 12
+        cards = []
+        for s_ in adv.get("sections") or []:
+            for g in s_.get("groups") or []:
+                cards += (g.get("cards") or [])
+        for tok in a.cards.split(","):
+            tok = tok.strip()
+            if not tok:
+                continue
+            n = int(tok)
+            if not 1 <= n <= len(cards):
+                print(f"### {n}：超出範圍 1..{len(cards)}")
+                continue
+            c = cards[n - 1]
+            print(f"### {n} [{c.get('tag','')}] {c.get('title','')}（{c.get('date','')}，{c.get('src','')}）")
+            if c.get("body"):
+                print(c["body"])
+            for b in c.get("bullets") or []:
+                print(f"- {b}")
+            print()
         return 0
 
     print(f"# 每日五圖 · 開工盤點　{day}（星期{ZH[d.weekday()]}）\n")
@@ -681,6 +708,26 @@ def main(argv):
               "「偵測失敗」與「今天沒發布」是兩件事，不要自己去問 FRED。")
     print()
 
+    # ── 近 7 期一覽（chart-lab E1）──────────────────────────
+    print("## 近 7 期一覽（不必再自己翻日檔）")
+    data_dir = os.path.join(sib("chart-of-the-day"), "data")
+    shown = 0
+    for k in range(1, 8):
+        dd = (d - dt.timedelta(days=k)).isoformat()
+        doc, _e = load(os.path.join(data_dir, f"{dd}.json"), dd)
+        if not doc:
+            print(f"　{dd}：沒有這一期")
+            continue
+        shown += 1
+        print(f"　**{dd}**（星期{ZH[dt.date.fromisoformat(dd).weekday()]}）")
+        for c in doc.get("charts") or []:
+            print(f"　　{c.get('slot','')}｜{c.get('theme','')}｜{c.get('kind','')}｜{c.get('title','')}")
+            if str(c.get("slot", "")).startswith("軌道圖"):
+                w = c.get("watch")
+                if w:
+                    print(f"　　　watch：{json.dumps(w, ensure_ascii=False)[:300]}")
+    print(f"　（共 {shown} 期，軌道圖附上 watch。要看某一張圖的細節，只讀那一張，不要整份讀日檔）\n")
+
     # ── 上游題材 ──────────────────────────────────────────
     print("## 上游題材")
     if adv is None:
@@ -694,7 +741,7 @@ def main(argv):
         print(f"　⚠︎ {n}")
     raw = len(json.dumps(adv, ensure_ascii=False))
     print(f"　{len(tp)} 條（上游整份 {raw:,} 字元，這裡只列標題）")
-    print(f"　`{os.path.basename(sys.argv[0])} {day} --card N` 印第 N 張的全文\n")
+    print(f"　`{os.path.basename(sys.argv[0])} {day} --cards 3,7,12` 一次精簡印出候選卡片（只有標題、本文、要點）\n")
     cur = None
     for i, t in enumerate(tp, 1):
         if t["group"] != cur:

@@ -117,8 +117,11 @@ def _transform(d: list, v: list, t: str) -> tuple[list, list, bool]:
         # 標了之後旗標改為整條說明一次，序列本身仍然正確、照常出圖。
         return dd, out, True
     if t.startswith("ma:"):
+        # **歷史不足 N 點的那一段回 None，不回「累積平均」**（2026-12-20 修）。
+        # 舊寫法 `/ min(i + 1, n)` 讓前 N−1 點變成「到目前為止的平均」，標的仍是 N 日均線；
+        # 搭配 materialize 先截 `since` 再算，`ma:200` 的前 199 點全是假的（2026-09-02 GLD）。
         n = int(t[3:])
-        return d, [round(sum(v[max(0, i - n + 1):i + 1]) / min(i + 1, n), 2)
+        return d, [round(sum(v[i - n + 1:i + 1]) / n, 2) if i >= n - 1 else None
                    for i in range(len(v))], True
     if t.startswith("vol:"):
         n = int(t[4:])
@@ -186,7 +189,10 @@ def materialize(c: dict) -> list:
     for sp in specs:
         s = F.get(sp["id"], since=sp.get("since", "2015-01-01"))
         d, v = s["d"], s["v"]
-        if sp.get("since"):
+        # **窗口類轉換（ma／vol／pct／diff／yoy）要用 `since` 之前的歷史暖身**（2026-12-20 修）。
+        # 以前一律先截 `since` 再算，`ma:N` 的前 N−1 點因此是錯值、`vol`／`pct` 起點晚 N 點。
+        # 只有 `raw` 與 `rebase` 先截：rebase 的基期**就是** `since` 那一天。
+        if sp.get("since") and sp.get("t", "raw") in ("raw", "rebase"):
             k = next((i for i, x in enumerate(d) if x >= sp["since"]), 0)
             d, v = d[k:], v[k:]
         fetched.append((sp, d, v))
@@ -202,6 +208,9 @@ def materialize(c: dict) -> list:
     for sp, d, v in fetched:
         t = sp.get("t", "raw")
         dd, vv, derived = _transform(d, v, t)
+        if sp.get("since") and t not in ("raw", "rebase"):
+            k = next((i for i, x in enumerate(dd) if x >= sp["since"]), len(dd))
+            dd, vv = dd[k:], vv[k:]
         item = {"name": sp["name"], "dates": dd, "values": vv}
         for k in ("style", "axis", "dash", "color", "width"):
             if k in sp:
@@ -282,6 +291,24 @@ def selftest() -> int:
         _transform(d, v, "pct_change_5d"); print("✗ pct_change_5d 應該要拋錯"); ok = False
     except ValueError:
         pass
+    # **ma 歷史不足的那一段回 None**（2026-12-20 回歸）：舊寫法把前 N−1 點算成累積平均。
+    _dd, vm, _ = _transform(d, v, "ma:3")
+    if vm[:2] != [None, None] or vm[2] != 101.0:
+        print(f"✗ ma:3 暖身段：{vm[:3]}"); ok = False
+    # **窗口類轉換先用 since 之前的歷史算，再截**（2026-12-20 回歸，形狀取自 2026-09-02 GLD ma:200）：
+    # since 落在第 5 點時，ma:3 的第一個輸出點必須是真的 3 點平均（103.0），不是 104.0 那一點自己。
+    real_get = F.get
+    try:
+        F.get = lambda ident, since=None: {"id": ident, "source": "cache", "d": list(d), "v": list(v)}
+        out = materialize({"series_spec": [{"id": "X", "name": "x", "t": "ma:3", "since": d[4]},
+                                           {"id": "X", "name": "r", "t": "rebase", "since": d[4]}]})
+    finally:
+        F.get = real_get
+    m, r = out
+    if m["dates"][0] != d[4] or m["values"][0] != 103.0 or None in m["values"]:
+        print(f"✗ materialize ma:3 since：{list(zip(m['dates'], m['values']))[:3]}"); ok = False
+    if r["dates"][0] != d[4] or r["values"][0] != 100.0:
+        print(f"✗ materialize rebase since 基期：{r['dates'][0]} {r['values'][0]}"); ok = False
     print("selftest 全部通過 ✓" if ok else "★ selftest 有錯")
     return 0 if ok else 1
 
