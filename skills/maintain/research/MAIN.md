@@ -52,7 +52,7 @@ export BROKER_RESEARCH_ROOT=~/broker-research
 python3 ~/kb-core/tools/research_verify.py
 ```
 
-十四條檢查一次跑完。**FAIL 全部帶進報告**；`summary_length` 與
+十五條檢查一次跑完（2026-12-20 帳本退場後）。**FAIL 全部帶進報告**；`summary_length` 與
 `one_engine` 出 WARN 不擋，但要說出是哪幾份。
 
 沒有資料 repo 可看時 `chart_files_present`

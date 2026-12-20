@@ -80,6 +80,21 @@ DISC = re.compile(r"Disclosure Appendix|Reg AC|analyst certification|"
 # 看不到的：揭露段之後還接著真內文的報告（量測樣本裡沒有，但券商改版會有）。
 TOC = re.compile(r"Table of Contents", re.I)
 
+# **目錄不一定只有一頁（2026-12-21 補）。** 高盛《Strategy in Style》（70 頁）的目錄跨兩頁，
+# 第二頁沒有「Table of Contents」字樣，卻有一列 `Disclosure Appendix             68` ——
+# 於是第 2 頁就被當成揭露段的開頭，**67 頁內文全被剃掉**，目錄只剩兩頁目錄頁。
+# 判準：那一頁的命中**全都是**「Disclosure Appendix ＋ 兩個以上空白 ＋ 頁碼」這種目錄列，
+# 就不算命中。量測（extracted/ 全部 302 份）：切點改變 1 份（就是這一份，2 → 66，
+# 66 正是真的 Disclosure Appendix）；其餘 301 份 0 份改變。
+TOC_LINE = re.compile(r"Disclosure Appendix\s{2,}\d{1,3}\s*$", re.M | re.I)
+
+
+def _only_toc_hits(head_text):
+    hits = list(DISC.finditer(head_text))
+    return bool(hits) and all(
+        m.group(0).lower() == "disclosure appendix" and TOC_LINE.match(head_text, m.start())
+        for m in hits)
+
 
 # **摩根士丹利的法遵段以一頁「Disclosure Section」標題開頭**（2026-12-17，10/10）。
 # 上面那張表對它只抓到 3/10 —— 另外 7 份的揭露頁整段留在目錄裡。
@@ -102,7 +117,8 @@ def _first_line(pg):
 def disclosure_start(body):
     """第一個揭露頁的索引；沒有就回 len(body)。目錄頁不算命中。"""
     for i, pg in enumerate(body):
-        if DISC.search(pg[:1200]) and not TOC.search(pg[:300]):
+        if (DISC.search(pg[:1200]) and not TOC.search(pg[:300])
+                and not _only_toc_hits(pg[:1200])):
             return i
         if _first_line(pg).startswith(MS_DISC_HEAD):
             return i

@@ -22,6 +22,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import checks  # noqa: F401,E402
+# **系統要先登記，`get_system()` 才查得到 `cadence_hours`**（2026-12-21 補）。
+# 2026-08-31 加了「節奏由系統自己宣告」，卻漏了這一行：REGISTRY 是空的，
+# `get_system()` 一律回 None，週頻那一套照樣退回 24 小時 ×1.25 = 30，
+# 於是 `watch.sentinel_alive` 從那天起每 12 小時喊一次「看守者自己死了」——
+# 正是那段註解要消滅的固定響警報。
+import systems  # noqa: F401,E402  匯入即登記
 from kbcore.env import survey  # noqa: E402
 from kbcore.repo import check_destination  # noqa: E402
 from kbcore.report import report, run_all  # noqa: E402

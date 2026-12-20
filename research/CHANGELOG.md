@@ -1,5 +1,24 @@
 # 外資報告資料庫 · 沿革
 
+## 2026-12-21｜維護：哨兵節奏、目錄續頁、W38 補登上線
+
+**一、`tools/watch_sentinel.py` 補 `import systems`。** 2026-08-31 加了「節奏由系統自己宣告」，
+但這支沒匯入 `systems`，REGISTRY 是空的，`get_system()` 一律回 None，週頻照樣退回 24×1.25 = 30 小時 ——
+`watch.sentinel_alive` 從那天起每 12 小時誤報「看守者自己死了」（12-20 的 log：106、118 小時）。
+驗：補上後 `get('broker-research-digest').cadence_hours` = 168（上限 210）；日頻三套 cadence 本來就是 24，行為不變。
+
+**二、`scripts/research/dossier.py` 的揭露頁切點不再被「目錄續頁」騙。** 高盛《Strategy in Style》目錄跨兩頁，
+第二頁沒有 `Table of Contents`，卻有 `Disclosure Appendix   68` 一列 → 第 2 頁被當成揭露段開頭，67 頁內文被剃。
+判準：該頁的命中全都是「Disclosure Appendix ＋ 兩個以上空白 ＋ 頁碼」目錄列就不算。
+量測（extracted/ 302 份）：切點改變 1 份（就是這份，2 → 66，66 是真的 Disclosure Appendix），其餘 0 份。
+看不到的：目錄列的頁碼若跟標題在不同行、或用點線連接（`Disclosure Appendix .... 68`），仍會誤判。
+
+**三、W38 補登 10 份花旗上線（50 → 60）。** 10-11 入庫後 6 份低於篇幅下界、10-12 被閘門擋下，草稿停在 `outbox/research/_to_delete/`，
+之後沒有任何東西再叫。12-21 退回補寫（數字見 W38 notes 最後一條），`--publish` 後回執 exit 0（commit `9bc4c28`），線上 W38 = 60 份。
+**這個洞的形狀**：被閘門擋下的補登期，草稿被移走之後就從所有回執與哨兵的視野裡消失 —— 線上那一期仍是 exit 0 的舊版。
+
+**沒做**：篇幅分層改看「扣除揭露頁後的頁數」（實測 302 份有 79 份會降一層），等使用者定數字。
+
 ## 2026-12-20｜立場帳本的驗證機制退場（比照 podcast 12-18）
 
 使用者決定：帳本不再要求回頭判決、不再擋發布；立場與原句照舊收、原句牆照舊。

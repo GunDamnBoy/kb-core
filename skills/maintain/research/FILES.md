@@ -5,7 +5,7 @@
 | 檔案 | 只放什麼 | 誰讀 |
 |---|---|---|
 | `kb-core/research/BRIEF.md` | **什麼算對的產出**、三層的順序、當期失敗判準 | 每週排程 |
-| `kb-core/research/anchors.json` | **每一個數字**：剃除界線、券商與日期辨識、篇幅層級、圖表上限、標籤數、立場帳本到期、已知極限 | 每週排程、`checks/research.py`、`extract.py`、`assemble.py` |
+| `kb-core/research/anchors.json` | **每一個數字**：剃除界線、券商與日期辨識、篇幅層級、圖表上限、標籤數、立場帳本（2026-12-20 驗證退場，只留到期標記與狀態詞表）、已知極限 | 每週排程、`checks/research.py`、`extract.py`、`assemble.py` |
 | `kb-core/scripts/research/RUN-PROMPT.md` | **每週怎麼跑**：六步與分支判斷（**正本**；Cowork 排程那份是副本） | 每週排程 |
 | `kb-core/scripts/research/preamble.md` | **撰寫 subagent 的規則**，派工時整份給它 | 每份報告的撰寫 subagent |
 | `kb-core/chart/anchors.json` 的 `kinds` | **資料形狀 → 圖型**的對照（跟每日五圖共用，這裡讀它不抄它） | `assemble.py`、`dossier.py` |
