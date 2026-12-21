@@ -338,7 +338,7 @@ AAII 持續在 Actions 端被擋、台積電權重要人工更新。**已退場�
 **FRED 經 Mac 端 feed 供應是預期內的 WARN**（v2.5.2，brief §9）。healthcheck 有三條相關 WARN：
 「FRED 直連失敗、改由 Mac 端 feeds/fred.json 供應」不擋交付，交付訊息提一行即可；
 「feeds/fred.json 有序列超過 72 小時沒更新」代表 Mac 端停了，推播寫明、請 Kenny 查 `~/Library/Logs/bubble-twexport.log`——96 小時後引擎拒用，就會回到一般的失敗分級、擋住覆核；
-「FRED 有失敗、而 feeds/fred.json 不存在」代表 Mac 端還沒跑過，推播請 Kenny 在 `~/Projects/ai-bubble-monitor` 跑一次 `~/.venvs/bubble/bin/python scripts/fetch_feeds.py`（不要加 `--no-push`）。
+「FRED 有失敗、而 feeds/fred.json 不存在」代表官方 API 那條斷了（Mac 端備援預設關閉），推播請 Kenny 檢查 repo secret `FRED_API_KEY` 是否過期或被刪，並看 Actions 日誌裡 FRED 的錯誤碼。
 
 `senti` 卡片的來源時多時少是正常的（卡片 `sub` 會誠實顯示當次合成了哪幾個），
 在交付訊息回報即可，**不要自行改引擎或前端**。
