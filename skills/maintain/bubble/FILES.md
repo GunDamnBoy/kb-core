@@ -20,7 +20,8 @@
 模型的骨架是**三個頻率層**，不是概念分類：L1 市場與情緒（日頻）、L2 資金與信用（日～週）、L3 基本面兌現（月～季 nowcast）。這是刻意的——概念分類會把季頻的基本面和日頻的市場擠進同一個平均，日頻訊號被稀釋成一條平線；v1 用概念分類，一個月幾乎不動，這就是改版的原因（`MAINTENANCE.md` 第 6.1 節）。
 
 - 自動更新：GitHub Actions，cron `30 22 * * 1-5` UTC ＝ 台北週二～週六 06:30
-- 每週質化覆核排程：雲端「Bubble weekly 0900」，`CRON_TZ=Asia/Taipei 0 9 * * 1` ＝ 台北週一 09:00（夾帶 `/Users/macmini/outbox`）
+- 每週質化覆核排程：雲端「Bubble weekly 0900」，`CRON_TZ=Asia/Taipei 0 9 * * 1` ＝ 台北週一 09:00（夾帶 `/Users/macmini/outbox`；2026-12-21 起另可存取發布器工作區，只供 dirty 處置）
+- Mac 端 feed：launchd `com.kenny.bubble.twexport` 每天 05:40 跑 `scripts/fetch_tw_export.py`（轉呼叫 `fetch_feeds.py`），寫 `feeds/tw_export.json`＋`feeds/fred.json` 並推送（v2.5.2）
 
 （以上兩個時刻在 workflow 檔與排程設定裡才是正本，此處供對照；brief 第 8 節也有一份，三處要一致。）
 

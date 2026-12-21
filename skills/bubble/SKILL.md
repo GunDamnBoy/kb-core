@@ -24,7 +24,7 @@ description: AI 泡沫監控儀表板的每週質化覆核。每週一台北 09:
 | 段 | 在哪 | 有什麼 | 沒有什麼 |
 |---|---|---|---|
 | 自動指標 | GitHub Actions（每交易日＋每次 push） | 網路、重試、三層備援 | LLM |
-| 質化覆核 | **這一輪：雲端容器**（排程「Bubble weekly 0900」，夾帶 `/Users/macmini/outbox`） | LLM、網路、`Bash`、`mcp__remote-devices__*`（只通到夾帶的 outbox 與發布器工作區，後者只供第 6 步 dirty 處置） | git push 的權限與必要 |
+| 質化覆核 | **這一輪：雲端容器**（排程「Bubble weekly 0900」，夾帶 `/Users/macmini/outbox`，以及只供第 6 步用的 `/Users/macmini/Projects/ai-bubble-monitor`） | LLM、網路、`Bash`、`mcp__remote-devices__*`（只通到夾帶的 outbox 與發布器工作區，後者只供第 6 步 dirty 處置） | git push 的權限與必要 |
 | 發布 | Mac launchd（`auto_publish.py`） | `gate.py`＋`healthcheck.py` 兩道閘門、SSH 金鑰 | LLM |
 
 **這一輪跑在雲端容器裡，交件要過橋。** 研究、改 `data.json`、跑 `healthcheck.py`
@@ -192,7 +192,7 @@ FAIL 不是 0 就不要交付，改在交付訊息說明卡在哪一項。
 ### `fresh` 是導出欄位，不是例外
 
 改了任何指標的 `asof`，`fresh` 就必須跟著重算 —— 用**引擎自己的**
-`set_fresh()`（`scripts/update_data.py` 的 `def set_fresh`，目前在第 111 行），不要手改 `data.json` 的 `fresh`、
+`set_fresh()`（`scripts/update_data.py` 的 `def set_fresh`，用 `grep -n` 找，行號會變），不要手改 `data.json` 的 `fresh`、
 也不要動 `asof` 去消音。這與「依 `score` 重算 `zone`」是同一件事，不是手動修補。
 
 > **2026-08-23 之前這裡寫的是「`fresh` FAIL 可以照常交付」，那是個陷阱。**
@@ -253,14 +253,18 @@ FAIL 不是 0 就不要交付，改在交付訊息說明卡在哪一項。
 發布器碰到髒工作區會每分鐘重試、不 park，但永遠不會過。那份改動通常是維護工作階段做完沒 commit 的程式修改
 （12-21 那次是 12-19 留下的手機版前端修正），**不是垃圾，不能直接丟**：
 
-1. 先看 `git -C $HOME/mnt/ai-bubble-monitor status --short` 與 `git diff`，弄清楚改了哪些檔、改了什麼。
-2. 每個被改動的檔都先留底到 outbox：`git diff > $HOME/mnt/outbox/bubble/wip-<檔名>-<改動日期>.patch`
-   （跑 `git apply --check -R` 確認能套回），再把改過的整份檔案 `cp` 成同名的 `.html`／`.py` 等副檔名。
+0. **先確認 `$HOME/mnt/ai-bubble-monitor` 有掛上**（`ls` 看得到）。沒掛上就不處理，照「沒上線」推播，寫明回執是 dirty、請 Kenny 處理。
+1. 先看 `git -C $HOME/mnt/ai-bubble-monitor --no-optional-locks status --short` 與 `git -C $HOME/mnt/ai-bubble-monitor diff`，弄清楚改了哪些檔、改了什麼
+   （`--no-optional-locks` 免得查看本身在橋上留下 `index.lock`）。
+2. 每個被改動的檔各留一份底到 outbox：`git -C $HOME/mnt/ai-bubble-monitor diff -- <檔> > $HOME/mnt/outbox/bubble/wip-<檔名>-<改動日期>.patch`
+   （跑 `git -C $HOME/mnt/ai-bubble-monitor apply --check -R <patch>` 確認能套回），再把改過的整份檔案 `cp` 成同名的 `.html`／`.py` 等副檔名。
    發布器只認 `data-*.json`，不會去動這些檔。
 3. 還原時**用 `git show HEAD:<檔> > <檔>` 原地覆寫**，不要用 `git checkout`／`restore`：
    橋上預設不能刪檔，git 換檔時要刪檔，會留下 `.lock` 卡住發布器。還原後確認 `git status --short` 是空的、
    `.git/*.lock` 不存在。
 4. 繼續輪詢回執到 `exit` 0。
+
+**只有 `feeds/*.json` 是 `M`** 代表 Mac 端 feed 推送失敗（它失敗時會自己還原，所以少見）：不必留底，直接用第 3 步還原，推播寫「Mac 端 feed 推送失敗，查 `~/Library/Logs/bubble-twexport.log`」。
 
 **只處理 `M`（已追蹤檔被修改）。** 出現未追蹤檔（`??`）、刪除、或 `.git` 裡有 lock／rebase／merge 進行中，
 就不要動，照「沒上線」推播，寫明 `git status` 的內容請 Kenny 處理。
@@ -282,8 +286,8 @@ FAIL 不是 0 就不要交付，改在交付訊息說明卡在哪一項。
 
 **末行寫發布狀態**：回執 exit 0 就寫「已上線」並附 commit。
 
-**開頭標「⚠ 警示」的條件只看資料**：溫度週變動 ≥5、任一指標轉紅、或觸發器新點亮。
-流程異常要警示的還有發布器工作區 dirty（第 6 步）、healthcheck FAIL 不是 0（第 4 步卡住；引擎端 FAIL 的處置見第 1 步）、沒有回執、
+**開頭標「⚠ 警示」的條件分兩類**。資料面：溫度週變動 ≥5、任一指標轉紅、或觸發器新點亮。
+流程面：發布器工作區 dirty（第 6 步）、healthcheck FAIL 不是 0（第 4 步卡住；引擎端 FAIL 的處置見第 1 步）、沒有回執、
 以及這一輪沒有 `mcp__remote-devices__*`（草稿交不出去）。
 
 **上週基準是「日期 ≤ 今天−7 的最後一筆」`history`，不是倒數第二筆**（§8.2）——
@@ -330,6 +334,11 @@ AAII 持續在 Actions 端被擋、台積電權重要人工更新。**已退場�
 **`cape` 的價格推估是預期內的 WARN**（v2.3.3，brief §4.1）：multpl 抓不到時引擎以最後一筆實測值依 SPY 價格
 往前推，最多 45 天，卡片 `sub` 寫「推估：…（N 天，上限 45）」。這不擋交付；在交付訊息提一行推了幾天，
 **N ≥30 時加一句「multpl 推估將於 X 天後到期，請開 `/bubble-maintain`」**——到期後它會回到一般的失敗分級、擋住覆核。
+
+**FRED 經 Mac 端 feed 供應是預期內的 WARN**（v2.5.2，brief §9）。healthcheck 有三條相關 WARN：
+「FRED 直連失敗、改由 Mac 端 feeds/fred.json 供應」不擋交付，交付訊息提一行即可；
+「feeds/fred.json 有序列超過 72 小時沒更新」代表 Mac 端停了，推播寫明、請 Kenny 查 `~/Library/Logs/bubble-twexport.log`——96 小時後引擎拒用，就會回到一般的失敗分級、擋住覆核；
+「FRED 有失敗、而 feeds/fred.json 不存在」代表 Mac 端還沒跑過，推播請 Kenny 在 `~/Projects/ai-bubble-monitor` 跑一次 `~/.venvs/bubble/bin/python scripts/fetch_feeds.py`（不要加 `--no-push`）。
 
 `senti` 卡片的來源時多時少是正常的（卡片 `sub` 會誠實顯示當次合成了哪幾個），
 在交付訊息回報即可，**不要自行改引擎或前端**。
