@@ -32,6 +32,8 @@
 
 **七、`research.title_resolved` 那 12 份的實況**（不是 12 份 JPM，回報曾寫錯）：JPM 5 份標題早已在 `title_fixture.json` 裡人工確認過、內容正確，WARN 只是因為這條不看 fixture；
 GS《USA》3 份與花旗 2 份是 `/Title` 被截在 139 字元；**野村 1320590、1320774 的標題是錯的**（取到「For more details on trades…」那句，真標題在圖片裡抽不出來）。
+**同日處置**：花旗 2 份照第一頁印的標題寫進 `title_fixture.json`（使用者確認）；`title.py --selftest` 51/50 —— 唯一不過的是 09-07 花旗大宗商品，fixture 記印出來的「Commodities Outlook: …」、程式取 PDF 中繼資料的「Global Commodities: …」，這是 fixture 抓到的真差異，未調 title.py。
+**其餘 5 份（野村 1320590、1320774；高盛《USA》09-16、12-10、12-17）使用者決定不追標題**：不開 PDF、不 backfill，網站維持現狀（野村兩份仍是錯的那句）。之後 `research.title_resolved` 的 WARN 列到它們是已知狀態，不用再提報。
 
 ## 2026-12-20｜立場帳本的驗證機制退場（比照 podcast 12-18）
 
