@@ -15,7 +15,7 @@ description: AI 泡沫監控儀表板的每週質化覆核。每週一台北 09:
 
 - 網站 repo：https://github.com/GunDamnBoy/ai-bubble-monitor
   （網址 https://gundamnboy.github.io/ai-bubble-monitor/）
-- 發布器的工作區：Mac 的 `/Users/macmini/Projects/ai-bubble-monitor`（**這一輪碰不到、也不該碰**，一律用 `/tmp` 的 clone）
+- 發布器的工作區：Mac 的 `/Users/macmini/Projects/ai-bubble-monitor`（**覆核不在裡面做**，一律用 `/tmp` 的 clone；唯一例外是第 6 步的 dirty 處置。2026-12-21 起排程也夾帶了這個資料夾，橋上路徑 `$HOME/mnt/ai-bubble-monitor`）
 - 發布器：`com.kenny.kbpublish.bubble` → `scripts/auto_publish.py`
   （**這一套是唯一不跑 kb-core `publish.py` 的**，plist 的版控正本在那個 repo 的 `launchd/`）
 
@@ -24,7 +24,7 @@ description: AI 泡沫監控儀表板的每週質化覆核。每週一台北 09:
 | 段 | 在哪 | 有什麼 | 沒有什麼 |
 |---|---|---|---|
 | 自動指標 | GitHub Actions（每交易日＋每次 push） | 網路、重試、三層備援 | LLM |
-| 質化覆核 | **這一輪：雲端容器**（排程「Bubble weekly 0900」，夾帶 `/Users/macmini/outbox`） | LLM、網路、`Bash`、`mcp__remote-devices__*`（只通到夾帶的 outbox） | git push 的權限與必要、Mac 上的 `~/Projects` |
+| 質化覆核 | **這一輪：雲端容器**（排程「Bubble weekly 0900」，夾帶 `/Users/macmini/outbox`） | LLM、網路、`Bash`、`mcp__remote-devices__*`（只通到夾帶的 outbox 與發布器工作區，後者只供第 6 步 dirty 處置） | git push 的權限與必要 |
 | 發布 | Mac launchd（`auto_publish.py`） | `gate.py`＋`healthcheck.py` 兩道閘門、SSH 金鑰 | LLM |
 
 **這一輪跑在雲端容器裡，交件要過橋。** 研究、改 `data.json`、跑 `healthcheck.py`
@@ -249,6 +249,24 @@ FAIL 不是 0 就不要交付，改在交付訊息說明卡在哪一項。
 （被覆寫成剛剛的時間＝發布器活著，只是還沒輪到；很舊＝launchd 沒在跑），
 後者看 `publish.log`。**空的 log 與沒跑過長得一模一樣**，所以先看心跳再下結論。
 
+**回執 `exit` 4、`phase` 是 `dirty`（工作區有未提交改動）時，這一輪自己處理**（2026-12-21 Kenny 核准）。
+發布器碰到髒工作區會每分鐘重試、不 park，但永遠不會過。那份改動通常是維護工作階段做完沒 commit 的程式修改
+（12-21 那次是 12-19 留下的手機版前端修正），**不是垃圾，不能直接丟**：
+
+1. 先看 `git -C $HOME/mnt/ai-bubble-monitor status --short` 與 `git diff`，弄清楚改了哪些檔、改了什麼。
+2. 每個被改動的檔都先留底到 outbox：`git diff > $HOME/mnt/outbox/bubble/wip-<檔名>-<改動日期>.patch`
+   （跑 `git apply --check -R` 確認能套回），再把改過的整份檔案 `cp` 成同名的 `.html`／`.py` 等副檔名。
+   發布器只認 `data-*.json`，不會去動這些檔。
+3. 還原時**用 `git show HEAD:<檔> > <檔>` 原地覆寫**，不要用 `git checkout`／`restore`：
+   橋上預設不能刪檔，git 換檔時要刪檔，會留下 `.lock` 卡住發布器。還原後確認 `git status --short` 是空的、
+   `.git/*.lock` 不存在。
+4. 繼續輪詢回執到 `exit` 0。
+
+**只處理 `M`（已追蹤檔被修改）。** 出現未追蹤檔（`??`）、刪除、或 `.git` 裡有 lock／rebase／merge 進行中，
+就不要動，照「沒上線」推播，寫明 `git status` 的內容請 Kenny 處理。
+推播開頭標「⚠ 警示：發布器工作區有未提交改動」，寫明留底的檔名，並提醒那份改動**目前不在線上**，
+要上線請在 `/bubble-maintain` 裡套回 patch 走 patch 路（直接放回工作區會再擋住發布器）。
+
 **完成條件**：手上有一份回執，且它的 `exit` 有被讀過。**讀完回執就結束**——發布後的線上驗證
 不由這一輪做（brief §8.3）。
 
@@ -265,7 +283,7 @@ FAIL 不是 0 就不要交付，改在交付訊息說明卡在哪一項。
 **末行寫發布狀態**：回執 exit 0 就寫「已上線」並附 commit。
 
 **開頭標「⚠ 警示」的條件只看資料**：溫度週變動 ≥5、任一指標轉紅、或觸發器新點亮。
-流程異常要警示的還有 healthcheck FAIL 不是 0（第 4 步卡住；引擎端 FAIL 的處置見第 1 步）、沒有回執、
+流程異常要警示的還有發布器工作區 dirty（第 6 步）、healthcheck FAIL 不是 0（第 4 步卡住；引擎端 FAIL 的處置見第 1 步）、沒有回執、
 以及這一輪沒有 `mcp__remote-devices__*`（草稿交不出去）。
 
 **上週基準是「日期 ≤ 今天−7 的最後一筆」`history`，不是倒數第二筆**（§8.2）——
