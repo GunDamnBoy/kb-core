@@ -8,3 +8,4 @@ date,system,agents,approx_subagent_tokens_k,tool_uses,agent_minutes,source,note
 2026-12-18,advisory,8,1853.3,752,76.0,outbox/2026-12-18-run-report.md,
 2026-12-19,advisory,8,1735.8,591,80.0,outbox/2026-12-19-run-report.md,
 2026-12-20,advisory,8,1645.6,513,67.8,outbox/2026-12-20-run-report.md,
+2026-12-21,advisory,8,1612.3,461,72.1,outbox/2026-12-21-run-report.md,
