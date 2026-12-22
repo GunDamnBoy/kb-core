@@ -84,6 +84,18 @@ def main(argv) -> int:
         "now": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
     print(f"{date}｜{len(manifest.get('episodes') or [])} 集｜{mf}")
+    # 漏集對帳（2026-12-22）。舊 manifest 沒有這兩個鍵，那是「沒對過」不是「沒有漏」。
+    if "missed" not in manifest:
+        print("  漏集對帳：這份 manifest 沒有做過對帳")
+    else:
+        print(f"  漏集對帳：漏集 {len(manifest['missed'])} 集、"
+              f"查詢失敗 {len(manifest.get('lookupFailed') or [])} 檔")
+        for x in manifest.get("lookupFailed") or []:
+            print(f"  ⚠ 查詢失敗：{x['showKey']}（{x['error']}）—— 這檔今天的新集可能沒收到")
+        for x in manifest["missed"]:
+            tag = "新發現" if x.get("new") else f"{x.get('firstReported')} 已報過"
+            print(f"  ⚠ 漏集（{tag}）：{x['showKey']} {x['trackId']}「{x['title'][:50]}」"
+                  f"發布於 {x['releaseDate']}")
     return report(run_all(payload, suite="podfetch"))
 
 

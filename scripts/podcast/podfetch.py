@@ -111,7 +111,7 @@ WORDS_PER_MIN = 200        # 全域預設。可在 shows.json 用 "wpm" 逐檔�
 #         ② 段級重試門檻 `expected`（:1021），**上修 wpm 會讓門檻變嚴、更容易重試**；
 #         ③ 沒有可用段落時 `median_rate` 的後備值（:1099）。
 #   不影響：**status 是否為 DEGRADED 與「超標」無關。** status 只看 `warnings`，
-#         而 warnings 只有三個來源：ratio < MIN_RATIO（缺字）、段級語速偏離
+#         而 warnings 有五個來源：整段複製、輸出被 token 上限截斷、ratio < MIN_RATIO（缺字）、段級語速偏離
 #         *本集中位數*（REL_RATIO／HIGH_RATIO，完全不看 wpm）、跳針剔除。
 #         完整度 1.4 不會產生任何 warning。校準 wpm 是為了讓顯示的完整度
 #         「正常≈1.0」而有可讀性，**不是為了減少 DEGRADED**。
@@ -375,7 +375,7 @@ def itunes_lookup(apple_id, limit):
     return json.loads(http_get(url).decode("utf-8", "replace")).get("results", [])
 
 
-def discover(shows, since_utc, seen_ids, priority):
+def discover(shows, since_utc, seen_ids, priority, audit=None, audit_floor=None):
     """回傳 (符合視窗的集數清單, 全庫最新一集的 UTC 時間)。
 
     第二個回傳值是 2026-08-15 假零集事故加的**健全性對照基準**。它用的是**已經
@@ -383,6 +383,11 @@ def discover(shows, since_utc, seen_ids, priority):
     裡最新的那一筆時間拿出來。正常日它會是「幾小時前」（23 檔裡有每個交易日都發
     的 Bloomberg）；事故日它是 **15 天前**，因為 iTunes 回的整份快取都是舊的。
     **「所有節目同時安靜三天以上」在現實中不會發生，只會是查詢壞了。**
+
+    `audit`（dict，2026-12-22）：漏集對帳。**只記錄、不改變要抓哪些集**，不發額外請求。
+    `lookupFailed` 是這一輪查不到的節目；`missed` 是發布時間在 `audit_floor` 之後、
+    卻早於視窗起點、又從來沒有收成功過的集數——視窗已經過去，之後不會再有人去抓它。
+    12-22 拿 iTunes 對全庫 manifest，約 210 集裡有 2 集就是這樣漏的，沒有留下任何紀錄。
     """
     found = []
     newest = None
@@ -391,6 +396,9 @@ def discover(shows, since_utc, seen_ids, priority):
             results = itunes_lookup(s["appleId"], int(s.get("limit", 8)))
         except Exception as e:
             log("  ! %s 查詢失敗：%s" % (key, e))
+            if audit is not None:
+                audit.setdefault("lookupFailed", []).append(
+                    {"showKey": key, "error": str(e)[:200]})
             continue
         for x in results:
             if x.get("wrapperType") != "podcastEpisode":
@@ -408,6 +416,12 @@ def discover(shows, since_utc, seen_ids, priority):
             if newest is None or t > newest:
                 newest = t
             if t < since_utc:
+                if (audit is not None and audit_floor is not None and t >= audit_floor
+                        and str(x.get("trackId")) not in seen_ids):
+                    audit.setdefault("missed", []).append({
+                        "showKey": key, "trackId": str(x.get("trackId")),
+                        "title": x.get("trackName") or "", "releaseDate": rd,
+                        "durationMs": int(x.get("trackTimeMillis") or 0)})
                 continue
             tid = str(x.get("trackId"))
             if tid in seen_ids:
@@ -1436,7 +1450,32 @@ def main():
     log("視窗：%s → %s (UTC)" % (since.strftime("%m-%d %H:%M"), now.strftime("%m-%d %H:%M")))
 
     priority = cfg.get("show_priority", [])
-    eps, newest = discover(shows, since, seen, priority)
+    # 漏集對帳往回看幾天。**要小於 `seen` 的保留天數（30）**，否則收過的舊集會被誤報。
+    audit = {"lookupFailed": [], "missed": []}
+    # 對帳是附加功能，設定值壞掉不可以拖垮抓取，所以這裡自己吞掉退回 14。
+    try:
+        audit_days = min(28, int(cfg.get("missed_audit_days", 14)))
+    except (TypeError, ValueError):
+        audit_days = 14
+    audit_floor = now - dt.timedelta(days=audit_days)
+    eps, newest = discover(shows, since, seen, priority, audit, audit_floor)
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
+    # 新加入的節目不追溯：它加入前的舊集不是漏集。上線當天 state 還沒有這個鍵，
+    # 那時的現役節目都是舊的，記成空字串＝不設限。
+    since_by_show = state.get("audit_since")
+    if since_by_show is None:
+        since_by_show = {k: "" for k in shows}
+    for k in shows:
+        since_by_show.setdefault(k, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    state["audit_since"] = since_by_show
+    audit["missed"] = [m for m in audit["missed"]
+                       if m["releaseDate"] >= since_by_show.get(m["showKey"], "")]
+    first_seen = state.get("missed") or {}
+    for m in audit["missed"]:
+        m["firstReported"] = first_seen.get(m["trackId"], today)
+        m["new"] = m["firstReported"] == today
+        log("  ! 漏集：%s「%s」發布於 %s，視窗已過且從未收過"
+            % (m["showKey"], m["title"][:50], m["releaseDate"]))
     if not eps:
         # ---- 0 集這條路徑在 2026-08-15 出過一次事，兩個獨立的修正都在這裡 ----
         #
@@ -1563,8 +1602,15 @@ def main():
         "windowStartUtc": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "windowEndUtc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "models": pool,
+        "lookupFailed": audit["lookupFailed"],
+        "missed": audit["missed"],
         "episodes": manifest,
     })
+    # 寫進 manifest 才算回報過；0 集那天不產 manifest，所以在那條路徑不標記，隔天仍是「新」。
+    # 舊紀錄要留著：某檔查詢失敗一天時它的漏集不在這一輪裡，丟掉的話隔天會被當成新的再推播。
+    keep_from = (now - dt.timedelta(days=30)).strftime("%Y-%m-%d")
+    state["missed"] = {t: d for t, d in first_seen.items() if d >= keep_from}
+    state["missed"].update({m["trackId"]: m["firstReported"] for m in audit["missed"]})
 
     cutoff = (now - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
     known = {e["trackId"] for e in state.get("seen", [])}

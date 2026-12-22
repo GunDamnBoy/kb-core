@@ -11,7 +11,7 @@
 | 每天怎麼跑（流程或分支） | `kb-core/scripts/podcast/DIGEST-PROMPT.md`（**正本**） | 2026-10-17 起排程是指標式，**改正本就是改排程，不必再貼**（見下方） |
 | 撰寫 subagent 的規則 | `kb-core/scripts/podcast/preamble.md` | 與 `BRIEF`／`anchors` 的重疊處兩邊都要改（見 `FILES.md`） |
 | 發布前檢查 | `kb-core/checks/podcast.py` | 見下方「新增檢查」 |
-| 節目清單、官方稿入口 | `AGENT_BRIEF.md` 第 1 節＋見下方「節目清單」 | `shows.json` **有兩份**（kb-core 與 `~/.podfetch/`），沙箱通常只看得到一份 |
+| 節目清單、官方稿入口 | `AGENT_BRIEF.md` 第 1 節＋見下方「節目清單」 | `shows.json` 實體只有 kb-core 這一份（`~/.podfetch/` 那個是 symlink），改一份即可 |
 | podfetch 行為 | `~/kb-core/scripts/podcast/` 的 `podfetch.py` 與 `config.json`（**不是 `~/.podfetch/`**，那裡只剩執行期狀態） | 見下方「podfetch」 |
 | 已知的坑與待辦 | `MAINTENANCE.md` 第 4、6 節 | |
 
@@ -48,6 +48,7 @@ python3 tools/repo_check.py .
 | 09-17 晚 | 5,166 | 4,696 | **同場稍晚真的去砍了**（使用者指名處理這三件待辦）。砍四處來歷、規則一條都沒動，**−332 字元**，餘裕 2 → **304 token**。搬走的內容見下節 |
 | 09-28 | 5,180 | 4,709 | 第二節欄位清單加 `sourceLayer`（+14 字元）。其餘改動都在 `anchors`／`DIGEST-PROMPT`／`checks`，BRIEF 沒有再加字。餘裕 291 token |
 | 10-03 | 5,197 | 4,725 | 第三節退回原因由兩種補成三種、第三節「兩者」改寫、第七節「層級」→「篇幅級距」（淨 +17 字元）。`repo_check` PASS。餘裕約 275 token |
+| 12-22 | 4,856 | 4,415 | 第三節補排程輪次例外兩處、第十節補「整段複製」。10-03 到本場之間（含 12-18 帳本退場的刪節）**漏量** |
 
 > **⚠ 09-02 午（5,464）與 09-13 改動前（5,384）差 80 字元，中間沒有任何一列解釋它**（09-13 複驗抓到）。
 > 兩種可能：09-02 那次量錯，或 09-02 到 09-13 之間有人砍了 80 字元而沒有留列。

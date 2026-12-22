@@ -98,7 +98,7 @@ subagent 在逐字稿裡定位不了，2026-08-22 那一輪主代理是臨時寫
 全庫 159 份實測 156 份行為不變。**這一段留著是因為：工具修好了，但「工具說乾淨」這件事的
 可信度不該再被當成無條件的。**
 
-**理由二：它本來就認不得循環重複**，而循環重複有**三種尺度**（2026-09-02 補上第一與第三種，
+**理由二：抓整段複製的那一支本來就認不得循環重複**（循環另由 `◆ 循環重複` 區塊報，有下限、會漏），而循環重複有**三種尺度**（2026-09-02 補上第一與第三種，
 完整表與偵測訊號在 `preamble.md` 第九節）：
 
 | 尺度 | 便宜的偵測訊號 | 09-02 實例 |
@@ -137,7 +137,7 @@ subagent 在逐字稿裡定位不了，2026-08-22 那一輪主代理是臨時寫
 **讀稿時看到就當缺漏處理，並在派工單與回報裡具名寫出時間戳區間、週期與次數。**
 **2026-09-17 起這三種有一部分被涵蓋了，但不是全部。** `podcast_dupmap.py` 現在會多印一個
 `◆ 循環重複` 區塊（`cycle_repeats`，按 `first` 聚合，就是 anchors 記了三次的那個修法），
-它認得**短句級與區塊級**；**token 級跳針**歸 `stutter_token_repeat` 在計字前處理。
+它認得短句級、行級與區塊級（重複單元 ≥4 個相異 token）；**token 級跳針**歸 `stutter_token_repeat` 在計字前處理。
 全庫 181 份實測報 35 份（19.3%），文件記過的案例全部命中，抽驗其中約 10 份都是真的重複。
 **那 19.3% 要讀成「汙染率的下界」** —— 未觸發的 146 份沒有查過、偽陰性未量，
 而零誤報的抽驗樣本只有約 10／35，**兩件都推不到「全庫真實汙染率」**。
@@ -158,6 +158,13 @@ podfetch 對 FAILED 不寫 `seen`、不推進 `last_run_utc`，下一輪會重�
   在回報**第一段**具名寫「這一集即將滑出視窗、會永久遺失，需要人在互動對話裡補收」。**這一輪不要自己補收**——
   補收要先處理 podfetch 端（`~/.podfetch/state.json`）與金句比對基準，無人值守做不了。
 
+**1 之一之二. 漏集對帳**（2026-12-22 新增）　第 1 步的 `podcast_verify.py` 會在開頭印一行「漏集對帳：漏集 N 集、查詢失敗 M 檔」，下面逐筆列出（資料是 manifest 的 `missed` 與 `lookupFailed`）。兩個都是 0 就是正常，回報寫一句即可：
+
+- **`漏集（新發現）`**：發布了、視窗已過、從來沒收過的集數，**之後不會自動補**。在回報**第一段**逐集具名（showKey、trackId、標題、發布時間），並用 PushNotification 通知；**這一輪不要自己補收**。
+- **`漏集（… 已報過）`**：前幾天報過的，回報裡一句帶過，不再推播。**但那一天若沒有發布日報（`data/<那天>.json` 不存在），使用者就沒看過，照「新發現」處理。**
+- **`查詢失敗`**：這檔今天的新集可能沒收到，回報裡具名；明天的對帳會抓出真正漏掉的。
+- 印「沒有做過對帳」代表 podfetch 不是新版，照實回報，**不要當成沒有漏集**。
+
 **1 之二. A 類要自己去抓官方稿**　`anchors.json` 的 `schedule.official_transcripts`
 **是 null，不是 02:20** —— 那個上游步驟從來沒有被實作出來（2026-08-22 查證：
 repo 只有 `deploy.yml` 與 `sentinel.yml`，launchd 九支裡沒有，全庫沒有任何實作引用）。
@@ -167,8 +174,8 @@ repo 只有 `deploy.yml` 與 `sentinel.yml`，launchd 九支裡沒有，全庫�
 （該檔開頭掛著失效橫幅，但**第 1 節是橫幅明文保留的權威**）。當日集數落在 A 類的，
 照那張表去抓；抓不到才退回第二層。
 
-**唯一的例外：片長超過 `anchors.fetch_limits.official_transcript_skip_over_minutes`
-（120 分鐘）的集數直接用 podfetch 稿，不要去抓官方稿。** 理由是 `web_fetch` 有約
+**例外有兩種：排程輪次整檔不抓的節目（見本步稍後的清單），以及片長超過 `anchors.fetch_limits.official_transcript_skip_over_minutes`
+（120 分鐘）的集數直接用 podfetch 稿，不要去抓官方稿。** 後者的理由是 `web_fetch` 有約
 104,700 字元的上限而且**會靜默截斷不報錯**，長逐字稿抓回來是殘的而你看不出來。
 Acquired 動輒四個半小時，踩得到這一條。（08-23 的 latentspace 是 69.6 分鐘、
 抓回 88,356 字元、末端時間戳 01:09:24 對得上片長，沒踩到 —— **但那是運氣不是規則**，
@@ -204,7 +211,7 @@ Acquired 動輒四個半小時，踩得到這一條。（08-23 的 latentspace �
 **而它在輸出上完全看不見**：日報照樣 `exit 0`、內容完整、`source` 也據實寫了入口失效
 —— 要不是有人剛好看到那個視窗，五小時不會留下任何痕跡。
 
-規則因此是兩條，**派工單要把兩條都講給 subagent 聽**：
+規則因此是三條，**派工單要把適用於該集的都講給 subagent 聽**：
 
 - **排程輪次不走任何瀏覽器，Claude in Chrome 也一樣（2026-12-12 改）。** Unhedged（FT）的官方稿只有 Chrome 這條路，
   而 Chrome 擴充讀頁時會跳出要人按「Allow」的權限提示——12-10、12-12 兩輪都卡在那裡逾時，跟 09-12 是同一個形狀。
@@ -236,6 +243,7 @@ Acquired 動輒四個半小時，踩得到這一條。（08-23 的 latentspace �
 
 **2. 兩種去重**　跨日（讀 `podcast-knowledge-digest/data/` 最近七天的日檔——視窗上限 168 小時——、比對 `url` 裡的 `?i=<trackId>`；`index.json` 只有節目名、比不出集數）
 與同日同源（規則在 anchors 的 `dedup`）。
+同源合併掉的那一集，第 4 步組檔時在保留那集的 `meta` 加一欄 `{"k":"同源推送","v":"同日亦推送於 <另一個節目名>"}`（由你補，不是 subagent）。
 
 **兩個欄位必須同時相同才算同源**，不要只比標題、也不要做模糊比對 ——
 漏判只是重複，**誤判會弄丟內容**。`⚠︎` 開頭的佔位**不算已收錄**。
@@ -432,8 +440,8 @@ publish 每 60 秒跑一次，所以 90 秒之後回執該在了；還沒在就�
 `curl -s "https://api.github.com/repos/GunDamnBoy/podcast-knowledge-digest/actions/runs?per_page=5&head_sha=<完整 commit 雜湊>"`
 （完整雜湊讀 `podcast-knowledge-digest/.git/refs/heads/main`，那是讀檔、不是 git 指令），看 `Deploy to GitHub Pages` 那一筆：
 `in_progress`／`queued` 就再等 90 秒（最多兩次）；`success` 之後再帶 cache-buster 讀一次
-`https://gundamnboy.github.io/podcast-knowledge-digest/data/index.json?cb=<時間戳>`，確認 `days[0].date` 是今天。
-**`failure`、等兩次仍未完成、或線上 `days[0]` 不是今天，就用 PushNotification 通知使用者**，內容寫明 run 連結、失敗步驟與錯誤訊息原文，並附一句處置：
+`https://gundamnboy.github.io/podcast-knowledge-digest/data/index.json?cb=<時間戳>`，確認 `days[0].date` 是今天、**且 `updatedLabel` 是本次發布的時間**（同日第二次發布時日期早就是今天，只看日期會被騙）。
+**`failure`、等兩次仍未完成、或線上 `days[0]`／`updatedLabel` 不符，就用 PushNotification 通知使用者**，內容寫明 run 連結、失敗步驟與錯誤訊息原文，並附一句處置：
 **請到 Actions →「Deploy to GitHub Pages」→「Run workflow」開一個新的 run，不要在原 run 上按 Re-run**——
 artifact 掛在 run 上，11-26 在原 run 重跑時第一次那份其實存在，於是同名 artifact 變兩個，`deploy-pages` 回 `Multiple artifacts named "github-pages"`，重跑幾次都一樣。
 這一輪自己**不要嘗試重跑**（沒有權限，排程輪次也不准用瀏覽器）。回報的回執那一項同時寫部署結果。

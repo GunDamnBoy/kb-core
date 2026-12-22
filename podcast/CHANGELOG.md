@@ -930,3 +930,14 @@ podcast 什麼都沒有。正本現在在 `scripts/podcast/DIGEST-PROMPT.md`。
 
 當時已知的風險：帳本退場後，「這句話三個月後會不會錯」這層篩選也跟著消失；觀點的收斂與對撞改由 `crossCut` 單獨承擔。使用者判斷這是可以接受的取捨：本站的目的是吸收觀點，不是對答案。
 
+## 2026-12-22｜漏集對帳、下載標頭、視窗 168 小時、文件對齊
+
+動到哪些檔：`podfetch.py`（`DOWNLOAD_UA`、`discover(audit=…)`、manifest 的 `missed`／`lookupFailed`）、`config.json`（`max_lookback_hours` 168、`missed_audit_days` 14）、`tools/podcast_verify.py`、`anchors.json`、`BRIEF.md`、`DIGEST-PROMPT.md`（第 1 之一、之一之二、之二、2、7 之一步、回報）、`preamble.md`（四、四之二、七、九節）、`dispatch-common.md`、`checks/podcast.py`（只改說明文字）、`healthcheck.py`（用法一行）、技能 `MODIFY.md`／`SYNC-CHECKLIST.md`。
+
+量測：11-20～12-21 約 210 集，漏 2 集且沒有任何紀錄。markethuddle.com 對舊 Chrome UA 6 次請求全斷線，`podfetch/1.0` 對 21 檔全部可下載。
+
+怎麼驗的：真實 iTunes 資料＋既有 manifest 跑 `discover()`，14 天範圍零誤報、放寬到 28 天抓到已知的 markethuddle 1000806224189；假 state 端到端跑 `main()`，漏集與查詢失敗都寫進 manifest、`podcast_verify.py` 印得出來。`verify.py --selftest`、`repo_check.py` 通過。
+
+怎麼倒回去：`git revert` 本場 commit；`state.json` 多出的 `missed` 鍵留著無害。
+
+當時已知的風險：對帳只報不補，要不要自動補收留給使用者決定。被否決的作法：查詢失敗時不推進 `last_run_utc`——成因還沒證實，先讓 `lookupFailed` 累積證據。

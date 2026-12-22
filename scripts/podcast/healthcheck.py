@@ -14,7 +14,7 @@
 本程式是就地寫入（open(path,"w")），不是 temp+rename，所以 symlink 不會被換掉。
 
 用法：
-    python3 ~/.podfetch/healthcheck.py
+    python3 ~/kb-core/scripts/podcast/healthcheck.py
 
 在 Cowork 的 Linux 沙箱裡跑也可以，路徑會自動偵測掛載點。
 結束碼：0 = 全部 PASS／有 WARN；1 = 有 FAIL。

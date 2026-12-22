@@ -56,6 +56,8 @@
  ],
  "default_window_hours": 48,
  "max_lookback_hours": 168,
+ "missed_audit_days": 14,
+ "_comment_missed": "漏集對帳往回看幾天（2026-12-22）。只記錄進 manifest 的 missed，不會自動去抓。要小於 seen 保留的 30 天，程式另外封頂在 28。",
  "max_output_tokens": 32768,
  "_comment_output": "必須明確指定 maxOutputTokens。預設約 8192，而 Gemini 3.x 的 thinking token 也算在輸出預算內——2026-08-02 實測導致多段被腰斬（一致卡在 5,600-6,200 字），最慘一段只吐出 6 個字。同時以 thinkingConfig.thinkingBudget=0 關掉 thinking，逐字轉錄不需要推理。"
 }
