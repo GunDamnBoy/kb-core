@@ -95,6 +95,11 @@ UPLOAD_ROOT = "https://generativelanguage.googleapis.com/upload/v1beta/files"
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/125.0 Safari/537.36")
 
+# **下載音檔用自己的名字，不要假裝成瀏覽器（2026-12-22）。** markethuddle.com 對上面
+# 那組過期的 Chrome 字串直接斷線（`Remote end closed connection without response`），
+# 同一集連續三天 FAILED；當天逐一實測，改用這個值全部 21 檔都下載得到。
+DOWNLOAD_UA = "podfetch/1.0"
+
 WORDS_PER_MIN = 200        # 全域預設。可在 shows.json 用 "wpm" 逐檔覆寫。
 # 沿革：130（初版）→ 165（2026-08-06）→ 200（2026-08-09，17 檔實測中位數，
 # 範圍 122-218，已排除跳針污染的樣本）。對談型（Bloomberg、All-In、MiB、20VC）
@@ -566,7 +571,7 @@ def split_audio(src, outdir, seconds, max_bytes):
 
 
 def download(url, dest):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    req = urllib.request.Request(url, headers={"User-Agent": DOWNLOAD_UA})
     with urllib.request.urlopen(req, timeout=900) as r, open(dest, "wb") as f:
         shutil.copyfileobj(r, f, 1024 * 256)
     return os.path.getsize(dest)
@@ -1415,7 +1420,7 @@ def main():
     run_deadline = time.time() + int(cfg.get("run_budget_seconds", 6000))
 
     now = dt.datetime.now(dt.timezone.utc)
-    max_h = int(cfg.get("max_lookback_hours", 72))
+    max_h = int(cfg.get("max_lookback_hours", 168))
     last = state.get("last_run_utc")
     if last:
         since = dt.datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(
@@ -1453,7 +1458,7 @@ def main():
         # ② **0 集一律不推進 `last_run_utc`。**
         #    舊版無條件推進，於是任何一次「查詢暫時失敗」都會被固化成永久缺口
         #    ——08-15 就這樣讓 10 集落在窗外，只能靠人工回捲 state 救回。
-        #    代價已經算過，是零：視窗最多長到 max_lookback_hours（72 小時）就被
+        #    代價已經算過，是零：視窗最多長到 max_lookback_hours（168 小時）就被
         #    截斷，而 `seen` 保留 30 天，不會重抓舊集數；查詢次數與視窗無關
         #    （視窗只做過濾）。**真 0 集日唯一的變化是明天視窗變寬，沒有成本。**
         log("沒有新集數。（不推進 last_run_utc，下次視窗仍從 %s 起算）"

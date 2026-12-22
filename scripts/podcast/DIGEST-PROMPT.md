@@ -149,12 +149,12 @@ subagent 在逐字稿裡定位不了，2026-08-22 那一輪主代理是臨時寫
 podfetch 對 FAILED 不寫 `seen`、不推進 `last_run_utc`，下一輪會重抓，明天那一版自然收得到。
 `podcast_verify.py` 的 `podcast.no_failed_episodes` FAIL 與 `podcast_dupmap.py` 的「沒有逐字稿、未掃描」都是這件事，不是要你修的東西。
 
-**但「明天會重抓」有一個洞，而且它已經吃掉五集**：同一集若每天都 FAILED，約 72 小時（`anchors.window.max_lookback_hours`）後
+**但「明天會重抓」有一個洞，而且它已經吃掉五集**：同一集若每天都 FAILED，超過 `anchors.window.max_lookback_hours`（168 小時；2026-12-22 前是 72）後
 就滑出視窗、永遠不會再出現在 manifest 裡，日檔也不會留下任何痕跡——10-27～11-10 的 latentspace 五集
 （每天 `HTTP 400 INVALID_ARGUMENT`）就是這樣全部遺失的，而當時每一輪都照前例「不收」、沒有人數天數。所以：
 
 - 回報裡「被跳過的集數」**逐集具名**（名單取自 manifest，不要取自 verify 的輸出——它只列前四個）：showKey、trackId、manifest `error` 裡有意義的那一句（`HTTP 400 {` 這種第一行要接著寫出 `status`）；
-- **看 `releaseDate`，不要數天數**：podfetch 有集數 FAILED 時不推進 `last_run_utc`，視窗下限是「執行時刻 − 72 小時」，所以一集會不會滑出看的是它的發布時間。**`releaseDate` 早於「明天 01:00 台北 − 72 小時」**（或 `error` 全文含 `400`／`INVALID_ARGUMENT` 這種重試不會好的錯）時，
+- **看 `releaseDate`，不要數天數**：podfetch 有集數 FAILED 時不推進 `last_run_utc`，視窗下限是「執行時刻 − 168 小時」，所以一集會不會滑出看的是它的發布時間。**`releaseDate` 早於「明天 01:00 台北 − 168 小時」**（或 `error` 全文含 `400`／`INVALID_ARGUMENT` 這種重試不會好的錯）時，
   在回報**第一段**具名寫「這一集即將滑出視窗、會永久遺失，需要人在互動對話裡補收」。**這一輪不要自己補收**——
   補收要先處理 podfetch 端（`~/.podfetch/state.json`）與金句比對基準，無人值守做不了。
 
@@ -234,7 +234,7 @@ Acquired 動輒四個半小時，踩得到這一條。（08-23 的 latentspace �
 （AppleID 在 anchors 的 `quality.external_check_apple_id`）**帶 cache-buster** 外部對照一次
 —— iTunes 快取過期時，日誌與真正的 0 集日一模一樣。確認之後直接回報結束。
 
-**2. 兩種去重**　跨日（讀 `podcast-knowledge-digest/data/` 最近幾份日檔、比對 `url` 裡的 `?i=<trackId>`；`index.json` 只有節目名、比不出集數）
+**2. 兩種去重**　跨日（讀 `podcast-knowledge-digest/data/` 最近七天的日檔——視窗上限 168 小時——、比對 `url` 裡的 `?i=<trackId>`；`index.json` 只有節目名、比不出集數）
 與同日同源（規則在 anchors 的 `dedup`）。
 
 **兩個欄位必須同時相同才算同源**，不要只比標題、也不要做模糊比對 ——

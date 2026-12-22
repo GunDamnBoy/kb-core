@@ -16,13 +16,13 @@
   "anchor": "last_run_utc",
   "anchor_blind_to": "**`last_run_utc` 不能用來判斷「podfetch 今天有沒有跑」**（2026-08-16 起失效）。0 集那天 podfetch 正常執行，但**刻意不推進**它；某集抓取失敗時也不推進，好讓下次必定重抓同一集。所以它現在的語意只剩一個：**下次視窗的起點**。「今天有沒有跑」一律看日誌。**2026-08-20 早上我差點就用它判了**——讀了 repo 裡那份不再更新的 state.json，看到 last_run_utc 停在 8/17，一度把它當成「沒跑」的證據。一個欄位不會因為停住就代表沒動作，它只代表沒有人推進它。",
   "overlap_minutes": 30,
-  "max_lookback_hours": 72,
+  "max_lookback_hours": 168,
   "typical_hours": [
    24,
    26
   ],
   "itunes_fallback_hours": 26,
-  "source": "視窗兩端由 podfetch（01:00）決定，不是日報（03:00）。**24–26 小時是結果不是設定。** iTunes 退援路徑沒有 last_run_utc 兜底，26 小時就是硬邊界。會掉集數的有**兩種**情況：（一）podfetch 也一起漏跑、而且中斷超過 72 小時；（二）**同一集每天都 FAILED**——不推進 last_run_utc 只保證「下一輪會重試」，不保證重試會成功，滑出 `max_lookback_hours` 之後就永遠不會再進 manifest。（二）**2026-11-25 才寫進來**，而它已經發生過五次：10-27～11-10 的 latentspace 五集每天 `HTTP 400 INVALID_ARGUMENT`，全部遺失、日檔沒有痕跡。處置寫在 `DIGEST-PROMPT.md` 第 1 之一步。"
+  "source": "視窗兩端由 podfetch（01:00）決定，不是日報（03:00）。**24–26 小時是結果不是設定。** iTunes 退援路徑沒有 last_run_utc 兜底，26 小時就是硬邊界。會掉集數的有**兩種**情況：（一）podfetch 也一起漏跑、而且中斷超過 168 小時；（二）**同一集每天都 FAILED**——不推進 last_run_utc 只保證「下一輪會重試」，不保證重試會成功，滑出 `max_lookback_hours` 之後就永遠不會再進 manifest。（二）**2026-11-25 才寫進來**，而它已經發生過五次：10-27～11-10 的 latentspace 五集每天 `HTTP 400 INVALID_ARGUMENT`，全部遺失、日檔沒有痕跡。處置寫在 `DIGEST-PROMPT.md` 第 1 之一步。**上限 2026-12-22 由 72 改為 168**：markethuddle 一集連三天 FAILED、第四天就會滑出，而 72 小時不夠人發現並修好成因；`seen` 保留 30 天，視窗變寬不會重收。"
  },
  "dedup": {
   "same_source_fields": [

@@ -15,12 +15,19 @@
 """
 import json
 import os
+import socket
+import time
 import urllib.error
 import urllib.request
 from typing import Dict, List, Tuple
 
 UA = "kb-core/0.1"
 TIMEOUT = 30
+
+# FRED 偶發 5xx 或斷線時的重試間隔（秒）；長度就是重試次數。
+# 2026-12-22 保底層因單次 500 整份判為不合格。**逾時不重試**：一次已經花掉 TIMEOUT 秒，
+# 再試兩次會把 07:20 那一班拖過 07:30 的輪次；4xx 也不重試，重跑不會好。
+RETRY_WAITS = (2, 5)
 
 
 class FetchError(Exception):
@@ -97,15 +104,22 @@ def get(ident: str, start: str = "2020-01-01") -> Dict:
         f"&file_type=json&observation_start={start}"
     )
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            raw = r.read()
-    except urllib.error.HTTPError as e:
-        if e.code in (400, 401, 403):
-            raise AuthFailed(f"FRED 回 {e.code} —— 先確認 key 是否有效") from e
-        raise UpstreamError(f"FRED 回 {e.code}") from e
-    except Exception as e:
-        raise UpstreamError(f"連不到 FRED：{e}") from e
+    for wait in (*RETRY_WAITS, None):       # None ＝ 最後一次，失敗就往外丟
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                raw = r.read()
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 401, 403):
+                raise AuthFailed(f"FRED 回 {e.code} —— 先確認 key 是否有效") from e
+            if e.code < 500 or wait is None:
+                raise UpstreamError(f"FRED 回 {e.code}") from e
+        except Exception as e:
+            timed_out = isinstance(e, socket.timeout) or isinstance(
+                getattr(e, "reason", None), socket.timeout)
+            if timed_out or wait is None:
+                raise UpstreamError(f"連不到 FRED：{e}") from e
+        time.sleep(wait)
 
     points = parse_fred(raw)
     if not points:
