@@ -45,6 +45,7 @@
 | `checks/chart.py` | 檢查規則（條數用 `grep -c 'register(Check(' checks/chart.py` 數，不寫在這裡）。**數字一律從 anchors 讀**，這裡是它的讀者不是第二份副本 |
 | `systems/chart.py` | payload 怎麼組、index entry、`staged_paths`（要推哪些路徑） |
 | `kbcore/system.py` | `System` 登記的形狀 —— 新增維度先加在這裡 |
+| `kbcore/nyse.py` | 美股休市日（規則推算、不連外；臨時休市推不出來）。讀者是 `scripts/chart/fetch.py` 的 `drop_us_closed()`，只套 Tiingo 來源 |
 | `tools/chart_verify.py` | 驗一天，**不發布、無副作用**。回測舊期用它 |
 | `tools/publish.py` | 唯一的發布路徑，**三套系統共用** |
 | `tools/push_kbcore.py` | 推 kb-core 自己，帶靜置與自檢閘門 |
