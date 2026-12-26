@@ -40,6 +40,7 @@ import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import _repo  # noqa: E402
 from kbcore.series import cache_filename  # noqa: E402  （_repo 匯入時已把 kb-core 根加進 sys.path）
+from kbcore import nyse  # noqa: E402
 REPO = _repo.repo()
 CACHE = os.path.join(REPO, "data", "series")
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -301,6 +302,20 @@ def tiingo_key():
 # 2026-08-14 首測 13 條全 429，08-16 複測單一標的、零流量、仍第一個請求就 429。
 # 預抓不再每天對它們白試（見 prefetch.CANARY 的例外），但**保留在這裡而不是刪掉**——
 # 哪天恢復了要看得出來，而且讀程式的人需要知道為什麼這些代號從清單裡消失。
+def drop_us_closed(rows, source: str) -> list:
+    """丟掉 Tiingo 在美股休市日補的列；其他來源原樣放行。（2026-12-26 加）
+
+    2026-12-25 休市，Tiingo 卻對十檔美股與 ETF 各回一列、收盤與 12-24 相同。
+    **它藏住的方式**：值是對的、日期是平日、末日還更新，新鮮度檢查只會更綠；
+    而 `scan_moves` 的 1 日變動變成 +0.00%，5 日變動少算一天
+    （XLE 印 +4.06%，實際 +6.47%）。
+    只認 Tiingo：台股與日韓的休市日不同，拿美股的表去濾會刪掉真資料。
+    """
+    if source != "Tiingo":
+        return list(rows)
+    return [(a, b) for a, b in rows if not nyse.is_closed(a)]
+
+
 BLOCKED = {
     "^GSPC": "SP500", "^VIX": "VIXCLS", "^IXIC": "NASDAQCOM",
     "^TNX": "DGS10", "^TYX": "DGS30", "^IRX": "DTB3",
@@ -345,7 +360,9 @@ def tiingo(symbol: str, since: str = "2015-01-01") -> dict:
         c = r.get("adjClose", r.get("close"))
         if c is not None:
             d.append(str(r["date"])[:10]); v.append(float(c))
-    return {"id": symbol, "source": "Tiingo", "d": d, "v": v}
+    rows = drop_us_closed(zip(d, v), "Tiingo")
+    return {"id": symbol, "source": "Tiingo",
+            "d": [a for a, _ in rows], "v": [b for _, b in rows]}
 
 
 def _cached_source(path: str) -> str | None:
@@ -517,10 +534,14 @@ def merge_write(path: str, ident: str, s: dict, today: str) -> tuple[int, list, 
     `get()` 要回傳的是聯集，不是這次抓到的那一段，兩者不同（增量取數時差很多）。
     呼叫端自己重讀會讓「寫進去的」與「回傳的」變成兩條路，那正是漂移的起點。
 
-    行為與抽出來之前逐字相同：先寫、後拋，**順序不能反**（先寫資料才保得住，
-    後拋失敗才仍然是大聲的）。
+    先寫、後拋，**順序不能反**（先寫資料才保得住，後拋失敗才仍然是大聲的）。
+
+    **「只能長不能縮」有一個刻意的例外**（2026-12-26）：Tiingo 在美股休市日補的列。
+    聯集會把已經寫進快取的假列永遠留著，所以快取那一側也要濾。
+    **濾要在比末日之前做**：否則假列會讓隔天的真資料看起來像「末日倒退」而整批拋錯。
     """
-    old_d, old_v = read_cache(path)
+    old = drop_us_closed(zip(*read_cache(path)), s["source"])
+    old_d, old_v = [a for a, _ in old], [b for _, b in old]
     merged = dict(zip(old_d, old_v))
     merged.update(zip(s["d"], s["v"]))           # 同一天以這次取到的為準
     dates = sorted(merged)
@@ -647,6 +668,31 @@ def selftest_cache() -> int:
         _route_and_fetch = fake([("2026-01-01", 9.0)])
         s = get("NEW", use_cache=False)
         chk(len(s["d"]) == 1, "5／空快取第一次取數不被誤判為倒退")
+
+        # 6：2026-12-25 休市補列已在快取裡，隔天來源只到 12-24
+        def src(rows, name):
+            f = fake(rows)
+            return lambda *a: {**f(*a), "source": name}
+        hol = [("2026-12-23", 61.54), ("2026-12-24", 62.08), ("2026-12-25", 62.08)]
+        with open(os.path.join(tmp, "HOL.csv"), "w", encoding="utf-8") as f:
+            f.write("# HOL | Tiingo | fetched 2026-12-26\ndate,value\n"
+                    + "".join(f"{a},{b}\n" for a, b in hol))
+        _route_and_fetch = src(hol[:2], "Tiingo")
+        try:
+            s = get("HOL", use_cache=False)
+            chk(s["d"][-1] == "2026-12-24", "6／快取裡的休市補列被清掉，且不誤判為末日倒退")
+        except SeriesRegressed:
+            chk(False, "6／清掉休市補列時不該拋 SeriesRegressed")
+        _route_and_fetch = src([("2026-12-24", 1.0), ("2026-12-25", 1.0)], "證交所")
+        s = get("TWX", use_cache=False)
+        chk(len(s["d"]) == 2, "6／非 Tiingo 來源不套美股休市表")
+        _route_and_fetch = src([("2026-12-23", 157.14), ("2026-12-24", 157.14)], "Tiingo")
+        s = get("FLAT", use_cache=False)
+        chk(len(s["d"]) == 2, "6／平常交易日平盤不刪（XBI 12-24）")
+        chk(nyse.is_closed("2026-04-03") and nyse.is_closed("2021-12-24")
+            and not nyse.is_closed("2021-12-31") and not nyse.is_closed("2021-06-18")
+            and not nyse.is_closed("2026-11-27"),
+            "6／休市表：受難日、聖誕補假休市；元旦遇週六、2022 前六月節、感恩節隔天開市")
     finally:
         CACHE, _route_and_fetch = real_cache, real_fetch
     print("合併守衛自檢：" + ("全部通過 ✓" if ok else "★ 有錯"))

@@ -1,5 +1,23 @@
 # 每日五圖｜重建紀錄
 
+## 2026-12-26（六）下午｜美股休市日的補列不再進快取
+
+使用者在 `/maintain` 確認的一項。
+
+**起因**：Tiingo 在 2026-12-25（休市）對十檔美股與 ETF 各補一列、收盤與 12-24 相同。當天那一輪靠人工剔除。
+**它藏住的方式**：值沒錯、日期是平日、末日看起來更新，新鮮度檢查只會更綠。1 日變動印 +0.00% 還看得出怪，
+**5 日變動少算一天就看不出來**（XLE 印 +4.06%，實際 +6.47%）。而且 `merge_write()` 是只長不縮的聯集，來源撤掉了快取也不會好。
+
+**動到哪些檔**
+- `kbcore/nyse.py`（新）：美股休市日，規則推算、無外部相依。
+- `scripts/chart/fetch.py`：新增 `drop_us_closed()`（只認 Tiingo）；`tiingo()` 與 `merge_write()` 兩處都濾。後者是「只能長不能縮」的刻意例外，濾在比末日之前，否則隔天十檔會全部誤拋 `SeriesRegressed`。`--selftest-cache` 加案例 6。
+- `chart/SOURCES.md`：新增一節。
+
+**量測**：對 11 份快取（十檔加 SP500）共 31,114 筆試算，只會剔除那十筆 12-25。曆上開市而快取沒有的只有 2018-12-05、2025-01-09（國葬日）。
+**怎麼驗的**：見同日維護對話的輸出 —— `py_compile`、`kbcore.report.selftest`、`fetch --selftest-cache`、`build_series --selftest`、`scan_moves --selftest`、`fetch_tw_price --selftest-offline`、`chart_verify` 2026-12-26；另拿真快取的複本跑 `merge_write()`。
+**怎麼倒回去**：備份在 `~/outbox/chart/_work/_bak-2026-12-26/`；刪掉 `kbcore/nyse.py`。
+**當時已知的風險**：臨時休市推不出來；NYSE 若新增假日要改 `nyse.py`。真快取要等下一次預抓（12-27 11:00）才會清，**在那之前掃描仍會印 +0.00%**。`chart.series_freshness` 的交易日計算仍只扣週末，這次沒有動。
+
 ## 2026-12-20（日）晚｜讀取預算、均線暖身、kbusage 不再永遠重試、子代理近似表另存
 
 使用者在 `/maintain` 一次確認的五項（另兩項：刪檔許可已由同日下午那一筆做完；空輪次警示查證後不改——

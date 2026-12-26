@@ -100,11 +100,8 @@ healthcheck 因此出現過期 WARN 時，在交付訊息註明「本週已查�
   NVIDIA 新 TTM EPS → `params.nvda_eps`（**NVDA 財年止於 1 月底，財報在 2／5／8／11 月下旬**，
   與三大雲錯開一個月，遇到新 EPS 就更新）。
   **沒有 `params.tsmc_eps` 這個東西** —— 台積電本益比走 TWSE 官方 BWIBBU 端點直接拿 PE。
-- **(g) 月初**：讀 https://www.taifex.com.tw/cht/9/futuresQADetail 的台積電最新權重%
-  → `tw.items` 中 `id=tsmc_weight` 的 `value`／`disp`／`score`／`asof`
-  （**錨點見 `AGENT_BRIEF` §4.6 的台灣錨點表**，分段線性內插）。
-  該站擋機器人，只能由你更新。**該頁通常只在月底更新**，抓到的值與現有 `value`
-  相同就不要動，並在交付訊息註明「本次未變」。
+- **(g) 台積電權重：這一輪不用做。** `tsmc_weight` 由引擎每個交易日自己算（v2.6.2，`AGENT_BRIEF` §4.6），
+  屬於自動指標，不要改它，也不必去期交所查。
 - **(h) 每年一次**（或 FOMC 大幅調整名目 GDP 展望時）核對 `params.ngdp_nominal`
   （用於 `policy_gap` 觸發器）。官方來源是 Fed 的 SEP：名目 ≈ 實質 GDP 成長中位數
   ＋ PCE 通膨中位數。沒有新的 SEP 就原封不動，並註明「本次未動」。
@@ -133,7 +130,7 @@ push 觸發的 Actions 就會重評，不必等下一個交易日）。
 
 ## 3. 你這一輪要碰的欄位就是白名單那兩份（§8.3）
 
-**可以動的**：§8.2 那張清單（六項質化分數、`params`、`tsmc_weight`、`stage` 整塊），
+**可以動的**：§8.2 那張清單（六項質化分數、`params`、`stage` 整塊），
 加上第 4 步收尾八步會寫到的欄位（`zone`、`dims`、`composite`、`quadrant`、
 `tw.subs`／`tw.heat`、`history` 附加一筆、`fresh`、`meta.built`／`meta.builtTime`）。
 
@@ -323,17 +320,16 @@ FAIL 不是 0 就不要交付，改在交付訊息說明卡在哪一項。
 > `AGENT_BRIEF` §3.5）全部還是 `megaipo`，整個 repo 找不到 `conc48` 這個字串。
 > **這一輪照現況做，不要去實作它。** 要換是 `/bubble-maintain` 的工作。
 
-異常處理：單項研究失敗不影響其他步驟。healthcheck 若出現
-「白名單來源連續成功 ≥15 次」的 WARN，那是提醒把該來源從 §9 與 healthcheck 的
-`KNOWN_FAIL` 一起移除 —— **那是維護工作階段要做的事，覆核只要提一行**。
-目前白名單**兩項**：AAII 與台積電權重（`healthcheck.py` 的 `KNOWN_FAIL`，2026-08-23 實測）。
-AAII 持續在 Actions 端被擋、台積電權重要人工更新。**已退場的來源不在白名單裡 —— CBOE（2026-08-17 退場）
-與 CNN F&G（2026-08-22 退場）若出現在 fail，跟其他白名單外的來源一樣分級**：
+異常處理：單項研究失敗不影響其他步驟。
+**失敗來源的白名單（`healthcheck.py` 的 `KNOWN_FAIL`）自 2026-12-26 起是空的**（v2.6.2）：
+AAII 已退場，台積電權重改由引擎自算。所以 `meta.lastAutoRun.fail` 裡**任何來源**都照同一套分級：
 連續 1 次 WARN、連續 ≥2 次 FAIL 並擋住交付（處置見第 1 步）。不要當成已知正常放過。
 
-**`cape` 的價格推估是預期內的 WARN**（v2.3.3，brief §4.1）：multpl 抓不到時引擎以最後一筆實測值依 SPY 價格
-往前推，最多 45 天，卡片 `sub` 寫「推估：…（N 天，上限 45）」。這不擋交付；在交付訊息提一行推了幾天，
-**N ≥30 時加一句「multpl 推估將於 X 天後到期，請開 `/bubble-maintain`」**——到期後它會回到一般的失敗分級、擋住覆核。
+**`cape` 走備援是預期內的 WARN**（v2.6.1，brief §4.1）：`cape` 用席勒官方檔的盈餘資料配每日收盤價計算。
+官方檔抓不到時，引擎沿用上次存下的盈餘資料，卡片 `sub` 開頭是「沿用：」，healthcheck 會 WARN「cape 目前走備援」。
+這不擋交付；在交付訊息提一行，寫明沿用的是哪個月的盈餘資料。
+**期限是那個月的 1 號起 100 天**，剩不到 30 天時加一句「CAPE 備援將於 X 天後到期，請開 `/bubble-maintain`」
+——到期後它會回到一般的失敗分級、擋住覆核。
 
 **FRED 經 Mac 端 feed 供應是預期內的 WARN**（v2.5.2，brief §9）。healthcheck 有三條相關 WARN：
 「FRED 直連失敗、改由 Mac 端 feeds/fred.json 供應」不擋交付，交付訊息提一行即可；
