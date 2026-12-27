@@ -30,6 +30,7 @@
 | Goldman Sachs | `/Title` ＋ 用檔名還原冒號；觸到上限時再用第一頁補尾 | 它的 `/Title` 把所有冒號丟掉，而**檔名正好把冒號寫成 `_`**；`/Title` 在第 139 字元硬截（13 份中 2 份中招），那 2 份的完整標題在第一頁 |
 | JPM | 第一頁座標，**副標錨在標題的左緣** | `/Title` 沒量過所以不用；它有兩種版型，固定欄寬比例對其中一種會**遞補出部門名當標題**（見來源 4 的檔頭） |
 | Morgan Stanley | `/Title`，**主題前綴要對得上第一頁的主題行**才算可信 | 2026-12-17 量 10 份：`/Title` 10/10 等於「主題行：第一頁大標」，標點齊全，最長 84 字元。對照第一頁是為了擋 Velocity 那種「`/Title` 是平台名」的壞法 |
+| Morgan Stanley（Office 直出） | 第一頁：GMT 時戳之後、日期行或團隊署名之前的那一到兩行 | 2026-12-27 量 4 份：`CIO Brief` 沒有 `/Title`，三冊 Robot Almanac 的 `/Title` 是 **`PowerPoint Presentation`** —— 範本預設名，不是報告名 |
 | Citi Velocity（網頁匯出） | 第一頁座標 | **`/Title` 是 `Citi Velocity`** —— 平台名不是報告名。走 `/Title` 會綠著上線然後在公開頁面上叫錯名字 |
 
 **沒有一條規則對五種都成立，而這是各家匯出器的性質，不是門檻沒調好。**
@@ -412,6 +413,33 @@ def from_page_one_velocity(pdf_path):
     return _left_title_block(pdf_path)
 
 
+# ── 來源 5：第一頁文字，GMT 時戳之後 ── Morgan Stanley（Office 直出）──
+# 摩根有些檔不是走出版系統，是 Word／PowerPoint 直接匯出：`/Title` 不是空的，
+# 就是 `PowerPoint Presentation`。後者最危險 —— 它有值，`title_resolved` 只驗來源，
+# 於是會**綠著上線然後三份都叫同一個假名字**（2026-12-27 入庫時差一點）。
+_MS_GENERIC = re.compile(r"^(powerpoint presentation|microsoft (word|powerpoint)\b.*|slide \d+)$", re.I)
+_MS_STAMP = re.compile(r"\b\d{1,2}:\d{2}\s*[AP]M\s+GMT\b")
+_MS_STOP = re.compile(r"^(morgan stanley\b|(january|february|march|april|may|june|july|august|"
+                      r"september|october|november|december)\b)", re.I)
+
+
+def from_page_one_ms_office(page_one: str):
+    """回 (第一行, 第二行)；時戳找不到就回 (None, None)，不猜。**只量過 4 份、兩種版型。**"""
+    lines = [l.strip() for l in _sq(page_one or "").splitlines() if l.strip()]
+    at = next((i for i, l in enumerate(lines[:8]) if _MS_STAMP.search(l)), None)
+    if at is None:
+        return None, None
+    got = []
+    for l in lines[at + 1:]:
+        l = re.split(r"\s{3,}", l)[0]
+        if _MS_STOP.match(l):
+            break
+        got.append(l)
+        if len(got) > 2:            # 兩行還沒遇到日期或署名 ＝ 不是這種版型
+            return None, None
+    return (got + [None, None])[0], (got + [None, None])[1]
+
+
 # ── 對照表 ──────────────────────────────────────────────────────────
 def resolve(broker, source_file, page_one, pdf_path=None):
     """回 `{"title", "title_source", "title_confident", "title_note"}`。
@@ -502,9 +530,15 @@ def resolve(broker, source_file, page_one, pdf_path=None):
             fallback["title_note"] = "摩根要 PDF 中繼資料，而原檔不在手上"
             return fallback
         t, _ = meta_title(pdf_path)
-        if not t:
-            fallback["title_note"] = "摩根這一份沒有 /Title"
-            return fallback
+        if not t or _MS_GENERIC.match(t):
+            why = "沒有 /Title" if not t else f"/Title 是範本預設名「{t}」"
+            series, head = from_page_one_ms_office(page_one)
+            if not series:
+                fallback["title_note"] = f"摩根這一份{why}，而第一頁切不出標題"
+                return fallback
+            return {"title": join([series, head]), "title_source": "page_one",
+                    "title_confident": bool(head),
+                    "title_note": f"{why}，標題取自第一頁" + ("" if head else "（只有系列名）")}
         # **`/Title` 自己說對不算數，要第一頁作證。** `/Title` 的冒號前那段是主題行
         # （`Global Technology`、`SUMCO`），第一頁印成 `Global Technology | Europe`。
         # 對不上就照用但標成不可信 —— 那是 Velocity 那一型壞法的早期訊號。
