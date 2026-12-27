@@ -291,3 +291,4 @@ date,system,started_at,ended_at,minutes,eff_tokens_k,main_turns,subagents,agent_
 2026-12-26,advisory,2026-12-25T23:33:24Z,2026-12-26T00:06:16Z,32.9,,,,,,,,,sidecar-notx,unavailable
 2026-12-26,chart,2026-12-26T03:32:05Z,2026-12-26T03:36:39Z,4.6,,,,,,,,,sidecar-notx,unavailable
 2026-12-27,advisory,2026-12-26T23:33:27Z,2026-12-26T23:56:56Z,23.5,,,,,,,,,sidecar-notx,unavailable
+2026-12-27,chart,2026-12-27T03:32:04Z,2026-12-27T03:38:03Z,6.0,,,,,,,,,sidecar-notx,unavailable
