@@ -500,7 +500,7 @@ def _draw_gauge(ch: Chart, ax):
     ax.set_aspect("equal"); ax.axis("off")
 
 
-BRAND = "每日五圖 · Chart of the Day"
+BRAND = "顯影 Exposure · 市場圖表日報"  # 2026-12-31 全站統一命名，原「每日五圖 · Chart of the Day」
 
 
 def render_static(ch: Chart, outdir: str, basename: str, brand: str = BRAND) -> dict:

@@ -63,7 +63,7 @@ def render(d, charts_dir="charts"):
     nch = sum(len(r.get("charts") or []) for r in d.get("reports") or [])
     brk = "、".join(f"{k} {v}" for k, v in (d.get("brokers") or {}).items())
 
-    L += [f"# 外資報告週摘　{w}", "",
+    L += [f"# 層理 Strata｜外資報告週報　{w}", "",
           f"{rng[0]} ～ {rng[1]}　·　{d.get('reports_count', 0)} 份　·　{brk}", "",
           f"精華 {tot:,} 字　·　分析師原句 {nst} 筆　·　重製圖 {nch} 張", ""]
 
@@ -209,7 +209,7 @@ def to_html(md, digest, charts_root):
     body = re.sub(r'src="charts/([^"]+)"', embed, body)
     body = re.sub(r"<table>", '<div class="wrap"><table>', body)
     body = re.sub(r"</table>", "</table></div>", body)
-    title = f"外資報告週摘 {digest.get('week','')}"
+    title = f"層理 Strata｜外資報告週報 {digest.get('week','')}"
     return ("<!doctype html>\n<html lang=\"zh-Hant\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             f"<title>{title}</title><style>{CSS}</style></head>"
