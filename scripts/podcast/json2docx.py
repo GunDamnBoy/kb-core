@@ -70,7 +70,7 @@ def main():
     # ── 封面 ──
     title = doc.add_paragraph()
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = title.add_run("節目知識庫・每日摘譯")
+    r = title.add_run("弦外 Overtone｜財經節目日報")
     r.bold = True
     r.font.size = Pt(24)
     r.font.color.rgb = ACCENT

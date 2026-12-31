@@ -504,7 +504,7 @@ BRAND = "顯影 Exposure · 市場圖表日報"  # 2026-12-31 全站統一命名
 
 
 def render_static(ch: Chart, outdir: str, basename: str, brand: str = BRAND) -> dict:
-    """`brand` 是右下角那行字。**它是出品方，不是繪圖引擎的一部分。**
+    """`brand` 是圖上那行出品方小字（本站在右上角，其他系統在頁尾右側）。**它是出品方，不是繪圖引擎的一部分。**
 
     外資報告週摘也用這支繪圖，若沿用預設值，一張依券商報告重製的圖會掛上
     每日五圖的品牌 —— 圖被複製出去以後，看的人無從分辨那是誰的主張。
@@ -707,6 +707,10 @@ def render_static(ch: Chart, outdir: str, basename: str, brand: str = BRAND) -> 
     # 斷行之後往下長，圖面跟著讓位；讓位的量由行數決定，不是猜的。
     tl = _wrap_vis(ch.title, TITLE_W)[:2]
     sl = _wrap_vis(ch.subtitle, SUB_W)[:3] if ch.subtitle else []
+    # 站名固定在右上角、標題的上方（2026-12-31）。原本畫在頁尾右側，但頁尾超過一行就讓位，
+    # 730 張舊圖只有 1 張真的畫出來。只搬本站的站名；別套系統傳進來的 `brand` 照舊走頁尾。
+    if brand == BRAND:
+        fig.text(0.925, 0.985, brand, fontsize=8, color=FAINT, va="top", ha="right")
     y = 0.955
     for i, line in enumerate(tl):
         fig.text(0.075, y - i * 0.052, line, fontsize=14.5, fontweight="bold",
@@ -753,7 +757,7 @@ def render_static(ch: Chart, outdir: str, basename: str, brand: str = BRAND) -> 
             fig.text(0.075, 0.012 + k * 0.024, line, fontsize=8, color=FAINT, va="bottom")
     else:
         fig.text(0.075, 0.035, foot, fontsize=8, color=FAINT, va="bottom")
-        if brand:
+        if brand and brand != BRAND:
             fig.text(0.925, 0.035, brand, fontsize=8,
                      color=FAINT, va="bottom", ha="right")
 
