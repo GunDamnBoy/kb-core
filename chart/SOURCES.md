@@ -286,6 +286,7 @@ FRED 無等價、也沒有 ETF 代理 —— **所以它留在 `handshake_allowl
 | Economist Graphic Detail | 抓取層封鎖 | **不要繞**，換來源 |
 | Reuters Graphics | 抓取層封鎖 | 同上 |
 | DB Research CoTD | 可取但頁面很大 | 清單頁通常夠用 |
+| Grok 好圖週報（X） | 可取，走 Google Drive 連接器，每週四 20:00 一檔 | 讀法與記帳在 SKILL 第 2 步。只取題目，圖與圖上數字都不用（2027-01-01 加） |
 
 ## 題材有卡、而我們畫不出圖的那幾組（2026-09-13 開）
 
