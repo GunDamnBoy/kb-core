@@ -25,6 +25,7 @@ import datetime as dt
 import re
 
 from kbcore.check import Check, fail, ok, register, skipped, warn
+from kbcore.wording import brief, reader_words
 
 TPE = dt.timezone(dt.timedelta(hours=8))
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -1063,5 +1064,34 @@ register(Check(
                "doc": {"sections": [{"groups": [{"label": "信用債", "cards": [
                    {"url": "https://fred.example/s", "body": "OAS 0.83%",
                     "bullets": ["日變 +1 bp"]}]}]}]}},
+    suite="advisory",
+))
+
+
+# ── 讀者看得到的文字不寫代號（2027-01-01） ───────────────────────────
+def _reader_words(p):
+    d, ov = p["doc"], p["doc"].get("overview") or {}
+    pairs = [("headline", d.get("headline")), ("thermo.note", (ov.get("thermo") or {}).get("note"))]
+    for key, fields in (("snap", ("k", "v")), ("focus", ("t", "d")), ("watch", ("d", "t")),
+                        ("pulse", ("note",)), ("watchReview", ("t",))):
+        for i, x in enumerate(ov.get(key) or [], 1):
+            if isinstance(x, dict):
+                pairs += [(f"{key} 第 {i} 筆", x.get(f)) for f in fields]
+    pairs += [(f"takeaways 第 {i} 條", x) for i, x in enumerate(ov.get("takeaways") or [], 1) if isinstance(x, str)]
+    hits = reader_words(pairs)
+    return warn(f"{len(hits)} 處代號會被讀者看到：{brief(hits)}") if hits else ok()
+
+
+register(Check(
+    id="advisory.reader_words",
+    covers="headline 與總覽各塊的文字，沒有卡號、檔名、欄位名（例如 chgPct）",
+    blind_to=[
+        "代號以外的行話：沒解釋的縮寫、只有我們懂的簡稱",
+        "卡片內文與心得——實測五期沒有出現過，所以沒有收進來",
+        "網站另外畫的字（圖說、按鈕）",
+    ],
+    run=_reader_words,
+    fixture={"doc": {"overview": {"snap": [{"k": "標普 500 收盤（chgPct 對 12-30 收盤計）"}]}}},
+    near_miss={"doc": {"overview": {"snap": [{"k": "標普 500 收盤（漲跌幅對 12-30 收盤計）"}]}}},
     suite="advisory",
 ))

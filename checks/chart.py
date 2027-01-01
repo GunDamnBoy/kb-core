@@ -31,6 +31,7 @@ import datetime as dt
 import unicodedata
 
 from kbcore.check import Check, fail, ok, register, skipped, warn
+from kbcore.wording import brief, reader_words
 # 純函式（就是 json.dumps 的一個固定寫法），不做 IO——**檢查不做 IO 這條沒有破**。
 # 用它是因為「日檔長什麼樣」只有一個家，逐圖歸因若自己另寫一種序列化就不可比。
 from kbcore.repo import day_json
@@ -1466,5 +1467,31 @@ register(Check(
                                                       "category": "真實事件",
                                                       "note": "2026-01-30 金價單日重挫，"
                                                               "幅度上不可能是轉倉"}]}}},
+    suite="chart",
+))
+
+
+# ── 讀者看得到的文字不寫代號（2027-01-01） ───────────────────────────
+def _reader_words(p):
+    d = p["doc"]
+    pairs = [(k, d.get(k)) for k in ("headline", "standfirst")]
+    for i, c in enumerate(_charts(d), 1):
+        pairs += [(f"第 {i} 張 {k}", c.get(k)) for k in ("title", "subtitle", "takeaway", "reading", "so_what", "note")]
+        pairs += [(f"第 {i} 張 watch", w) for w in (c.get("watch") or [])]
+    hits = reader_words(pairs)
+    return warn(f"{len(hits)} 處代號會被讀者看到：{brief(hits)}") if hits else ok()
+
+
+register(Check(
+    id="chart.reader_words",
+    covers="headline／standfirst 與每張圖的判讀文字，沒有卡號、檔名、欄位名",
+    blind_to=[
+        "代號以外的行話：沒解釋的縮寫、只有我們懂的簡稱",
+        "`about` 與 `provenance` 裡的代號——那兩處是維護紀錄，本來就該寫",
+        "網站另外畫的字（圖說、按鈕）",
+    ],
+    run=_reader_words,
+    fixture={"doc": {"charts": [{"reading": "美銀估殖利率升到 5.6%（卡 28）。"}]}},
+    near_miss={"doc": {"charts": [{"reading": "美銀估殖利率升到 5.6%（12 月 27 日）。能效是顯示卡 7 倍。"}]}},
     suite="chart",
 ))

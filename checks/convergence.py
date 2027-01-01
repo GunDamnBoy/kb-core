@@ -30,6 +30,7 @@ import json
 import re
 
 from kbcore.check import Check, fail, ok, register, skipped, warn
+from kbcore.wording import brief, reader_words
 
 
 # ── 共用 ────────────────────────────────────────────────────────────
@@ -701,5 +702,41 @@ register(Check(
     run=_gaps_present,
     fixture={"draft": {"gaps": []}},
     near_miss={"draft": {"gaps": ["投顧庫 8/20 缺天"]}},
+    suite="convergence",
+))
+
+
+# ── 讀者看得到的文字不寫代號（2027-01-01） ───────────────────────────
+def _flat(x):
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, list):
+        for v in x:
+            yield from _flat(v)
+    elif isinstance(x, dict):
+        for k in ("h", "title", "body", "t", "judge"):
+            yield from _flat(x.get(k))
+
+
+def _reader_words(p):
+    d = _d(p)
+    pairs = [(k, s) for k in ("headline", "standfirst", "verdict", "watch") for s in _flat(d.get(k))]
+    for sec, it in _items(p):
+        pairs += [(str(it.get("title") or "")[:14], s) for k in ("title", "body", "cols", "call") for s in _flat(it.get(k))]
+    hits = reader_words(pairs)
+    return warn(f"{len(hits)} 處代號會被讀者看到：{brief(hits)}") if hits else ok()
+
+
+register(Check(
+    id="convergence.reader_words",
+    covers="標題、本期判斷、觀察清單與各條目自己寫的分析，沒有 zone／score／asof／state 這類欄位名",
+    blind_to=[
+        "代號以外的行話：沒解釋的縮寫、只有我們懂的簡稱",
+        "`evidence[].t` 與 `list[].body`——那兩欄要逐字回查，格式不能動，由網站轉成中文",
+        "網站另外畫的字（圖說、按鈕）",
+    ],
+    run=_reader_words,
+    fixture={"draft": {"sections": [{"items": [{"title": "信用", "body": ["<code>volchg</code> score 100。"]}]}]}},
+    near_miss={"draft": {"sections": [{"items": [{"title": "信用", "body": ["<code>volchg</code> 分數 100。"]}]}]}},
     suite="convergence",
 ))

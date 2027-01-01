@@ -98,6 +98,7 @@ mkdir -p <mnt>/convergence-weekly/work/bub && cp $SCRATCH/work/bub/data.json <mn
 
 - **`<code>` 的抓取正則是 `<code>([a-z0-9_]+)</code>`，只吃小寫。** 寫 `l1`／`l2`／`l3`／`twheat`，不要寫 `L1`／`twHeat`；`trigLit`、`qa_flags`、`rulings[]` 不是欄位名，**不要包 `<code>`**。
 - **`list[].body` 與 `evidence[].t` 會被「全片段」逐字回查**，所以它們必須是**純原句**，自己的分析要放到 `body[]`／`cols[]`／`call.body`（那幾欄不回查）。
+- **自己寫的分析用中文，不寫 `zone`／`score`／`asof`／`state`**（2027-01-01 起）：寫「由紅燈轉橘燈」「分數 100」「資料日 12/03」「未亮」。適用 `verdict`、`watch`、`body[]`、`cols[]`、`call.body`。`evidence[].t` 維持原格式，網站會自動轉成中文。指標仍用 `<code>` 包欄位名。`convergence.reader_words` 會列出漏網的字。
 - `evidence[].d` 一律 `M/D`；`evidence[].s` 只能是 監控／投顧／節目／圖表／**券商**；同一段佐證不得跨 item 重複。
 
 草稿寫到 `/Users/macmini/outbox/convergence/<本期日期>.draft.json`。**不要直接寫 `data/`**（繞過閘門）。**先在別處組好、本機驗過再寫進 outbox**——outbox 裡的草稿一分鐘內就會被發布，而且刪不掉。寫完用 `wc -c` 確認落地、且 `json.load` 讀得開——**寫檔失敗與執行成功是兩件獨立的事。**
