@@ -32,6 +32,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 
 TPE = dt.timezone(dt.timedelta(hours=8))
@@ -49,6 +50,26 @@ ZH = ["一", "二", "三", "四", "五", "六", "日"]
 def sib(name):
     p = os.path.join(SIB, name)
     return p if os.path.isdir(p) else os.path.expanduser("~/" + name)
+
+
+def _disk(anchors, path=None, usage=shutil.disk_usage):
+    """家目錄磁碟剩多少（2027-01-02 加）。回一行文字；量測，不是閘門。
+
+    量的是 `~`，因為算圖的字型快取寫在那裡 —— 那一天滿的是它，
+    而草稿與圖檔寫的是 Mac 的資料夾，兩者不是同一顆磁碟。
+    **量不到要說量不到**，不能印成「正常」。
+    """
+    warn = (anchors.get("workspace_disk") or {}).get("free_warn_gb")
+    try:
+        free = usage(path or os.path.expanduser("~")).free / 1024 ** 3
+    except OSError as e:
+        return f"**磁碟**：⚠︎ 量不到（{e}）"
+    if warn is None:
+        return f"**磁碟**：家目錄可用 {free:.1f} GB（anchors 沒有門檻，無法判定）"
+    if free < warn:
+        return (f"**磁碟**：⚠︎ 家目錄只剩 {free:.1f} GB（門檻 {warn} GB）—— "
+                "照 SKILL 第 1 步〈磁碟快滿〉處置：通知使用者，算圖改用 /tmp")
+    return f"**磁碟**：家目錄可用 {free:.1f} GB（門檻 {warn} GB）"
 
 
 def _known_failure(sid, err, anchors):
@@ -594,6 +615,8 @@ def main(argv):
 
     print(f"# 每日五圖 · 開工盤點　{day}（星期{ZH[d.weekday()]}）\n")
 
+    print(_disk(anchors) + "\n")
+
     # ── 軌道 ──────────────────────────────────────────────
     T = anchors.get("tracks") or {}
     wk = WD[d.weekday()]
@@ -903,6 +926,26 @@ def selftest_offline() -> int:
     ]:
         if not got:
             print(f"✗ _failure_streaks 收合：{label}")
+            ok = False
+
+    # ── `_disk`（2027-01-02 加）：夠／不夠／量不到／沒門檻，四種都要分得開 ──
+    class _U:
+        def __init__(self, gb):
+            self.free = gb * 1024 ** 3
+
+    def _boom(_p):
+        raise OSError("測試")
+
+    dk = {"workspace_disk": {"free_warn_gb": 1}}
+    for label, got in [
+        ("空間夠不響", "⚠︎" not in _disk(dk, "/", lambda p: _U(2.8))),
+        ("低於門檻要響", "只剩 0.9 GB" in _disk(dk, "/", lambda p: _U(0.9))),
+        ("全滿要響", "只剩 0.0 GB" in _disk(dk, "/", lambda p: _U(0))),
+        ("量不到要響", "⚠︎ 量不到" in _disk(dk, "/", _boom)),
+        ("沒門檻要說", "無法判定" in _disk({}, "/", lambda p: _U(2.8))),
+    ]:
+        if not got:
+            print(f"✗ _disk：{label}")
             ok = False
 
     print("selftest-offline 全部通過 ✓" if ok else "★ selftest-offline 有錯")

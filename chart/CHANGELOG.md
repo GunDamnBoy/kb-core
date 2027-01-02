@@ -1,5 +1,17 @@
 # 每日五圖｜重建紀錄
 
+## 2027-01-02（六）｜開工盤點多一行磁碟空間，低於 1 GB 就通知
+
+使用者確認。
+
+**起因**：當天第一次算圖失敗，`render_day.py` 寫不進 `~/.cache`（Errno 28），VM 的 `/sessions` 100% 滿。改用 `/tmp` 當家目錄後照常發布。
+**它藏住的方式**：草稿與圖檔寫在 Mac 的資料夾，那顆磁碟是好的，所以前五步都正常，到算圖才爆。
+**量測**：使用者清理後 `/sessions` 由 100% 降到 71%、可用 2.8 GB；字型快取每輪 33 MB。多久會再滿沒有量過。
+**動到哪些檔**：`scripts/chart/prep_chart.py` 加 `_disk()`；門檻放 `anchors.workspace_disk.free_warn_gb`；`skills/chart/SKILL.md` 第 1 步加〈磁碟快滿〉。檢查與發布沒有動，排程 prompt 不必改（它叫輪次整份讀 SKILL）。
+**怎麼驗的**：`prep_chart.py --selftest-offline`，含夠、不夠、全滿、量不到、沒門檻五個案例；實跑一次看那一行。
+**看不到的**：只量家目錄那顆，`/tmp` 與 Mac 本身沒有量；輪次沒跑時它也不會響。
+**怎麼倒回去**：`~/outbox/chart/maint-2027-01-02/` 的四份備份。
+
 ## 2027-01-01（五）下午（三）｜預抓多六條：DFEDTARU、PCE、PCEC96、IWD、IWF、KRE
 
 使用者確認。

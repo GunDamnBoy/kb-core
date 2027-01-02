@@ -73,6 +73,18 @@ python3 ~/kb-core/scripts/chart/prep_chart.py
 重讀 36.7M，光那一份就佔三分之一上下。prep 把它壓成標題清單（30×），
 **選定五個題目之後**再用 `--card N` 讀那五張的全文。這是分層取材。
 
+**磁碟快滿**（2027-01-02 加）：prep 開頭的「磁碟」那一行帶 ⚠︎ 時，做兩件事，不要停下來等：
+
+1. 用 PushNotification 通知使用者一次，寫剩多少 GB，以及清理方式：Claude 桌面版
+   Help > Troubleshooting > Free Up Cowork Disk Space…。**不要自己刪別的工作階段的檔案。**
+2. 第 6 步算圖前，把家目錄換到 `/tmp` 下的新目錄（每個 `device_bash` 都要重設一次）：
+
+```
+R=$(realpath ~/mnt); N=/tmp/chart-home-<今天>; mkdir -p $N/.cache; for d in kb-core chart-of-the-day outbox advisory-rewrite; do [ -e $N/$d ] || ln -s $R/$d $N/$d; done; export HOME=$N
+```
+
+`/tmp` 是另一顆磁碟。量不到也照第 1 點通知。門檻在 `anchors.workspace_disk`。
+
 四件 prep 幫你擋掉、但你仍要知道的事：
 
 - **上游路徑是 `~/advisory-rewrite/data/`。** `advisory-knowledge-hub` 是系統 id
